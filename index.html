@@ -1,0 +1,2630 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TunerLab — Afinador de Instrumentos de Cuerda</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            carbon: {
+              950: '#0b0d10',
+              900: '#111419',
+              850: '#161a21',
+              800: '#1c212a',
+              700: '#272e3a',
+              600: '#374151',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b0d10;
+      color: #f3f4f6;
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #111419;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #272e3a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #374151;
+    }
+
+    @keyframes tunedGlow {
+      0%, 100% {
+        box-shadow: 0 0 24px rgba(16, 185, 129, 0.25), inset 0 0 12px rgba(16, 185, 129, 0.12);
+      }
+      50% {
+        box-shadow: 0 0 36px rgba(16, 185, 129, 0.42), inset 0 0 18px rgba(16, 185, 129, 0.22);
+      }
+    }
+
+    .tuned-panel-glow {
+      animation: tunedGlow 2s infinite ease-in-out;
+      border-color: rgba(16, 185, 129, 0.65) !important;
+    }
+
+    @keyframes stringVibrate {
+      0%, 100% { transform: translateX(0px); }
+      25% { transform: translateX(-1.5px); }
+      75% { transform: translateX(1.5px); }
+    }
+
+    .string-active {
+      animation: stringVibrate 0.09s infinite linear;
+    }
+
+    .tuner-knob {
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(255, 255, 255, 0.14) 0px,
+          rgba(255, 255, 255, 0.14) 1.5px,
+          rgba(0, 0, 0, 0.35) 1.5px,
+          rgba(0, 0, 0, 0.35) 3.5px
+        ),
+        linear-gradient(135deg, #4b5563 0%, #1f2937 55%, #111827 100%);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.25),
+        inset 0 -2px 3px rgba(0, 0, 0, 0.7),
+        0 3px 6px rgba(0, 0, 0, 0.55);
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .tuner-knob-selected {
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(125, 211, 252, 0.25) 0px,
+          rgba(125, 211, 252, 0.25) 1.5px,
+          rgba(3, 105, 161, 0.45) 1.5px,
+          rgba(3, 105, 161, 0.45) 3.5px
+        ),
+        linear-gradient(135deg, #0284c7 0%, #0f172a 75%);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+    }
+
+    .tuner-knob-tuned {
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(110, 231, 183, 0.28) 0px,
+          rgba(110, 231, 183, 0.28) 1.5px,
+          rgba(6, 95, 70, 0.5) 1.5px,
+          rgba(6, 95, 70, 0.5) 3.5px
+        ),
+        linear-gradient(135deg, #059669 0%, #064e3b 80%);
+      box-shadow: 0 0 15px rgba(16, 185, 129, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+    }
+
+    .tuner-shaft {
+      background: linear-gradient(to bottom, #9ca3af 0%, #4b5563 50%, #1f2937 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.35);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-carbon-950 text-gray-100 selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-carbon-900/90 backdrop-blur-md border-b border-carbon-800">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div id="brandBadge" class="w-9 h-9 rounded-xl bg-carbon-800 border border-carbon-700 flex items-center justify-center transition-colors duration-300">
+          <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3v18M8 7v10M16 7v10M4 10v4M20 10v4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-none">
+            Tuner<span class="text-emerald-400">Lab</span>
+          </h1>
+          <p class="text-[11px] text-gray-400 hidden sm:block mt-0.5">Afinador cromático y clavijeros a medida</p>
+        </div>
+      </div>
+
+      <!-- Main View Switcher -->
+      <nav class="flex items-center bg-carbon-950 p-1 rounded-xl border border-carbon-800">
+        <button id="tabTunerBtn" type="button" onclick="switchView('tuner')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-carbon-800 text-white shadow-sm cursor-pointer">
+          Afinador
+        </button>
+        <button id="tabBuilderBtn" type="button" onclick="switchView('builder')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-gray-400 hover:text-gray-200 flex items-center gap-1.5 cursor-pointer">
+          <span>Crear / Mis Afinaciones</span>
+          <span id="customCountBadge" class="px-1.5 py-0.2 text-[10px] font-mono rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">0</span>
+        </button>
+      </nav>
+
+      <!-- Calibration A4 Control -->
+      <div class="hidden md:flex items-center gap-2 bg-carbon-850 px-3 py-1.5 rounded-xl border border-carbon-800">
+        <span class="text-xs text-gray-400">A4:</span>
+        <button type="button" onclick="changeCalibration(-1)" class="w-6 h-6 rounded-md bg-carbon-800 hover:bg-carbon-700 text-gray-300 text-xs font-mono flex items-center justify-center cursor-pointer" title="Bajar 1 Hz">-</button>
+        <span id="a4Display" class="font-mono text-xs font-semibold text-gray-100 w-12 text-center">440 Hz</span>
+        <button type="button" onclick="changeCalibration(1)" class="w-6 h-6 rounded-md bg-carbon-800 hover:bg-carbon-700 text-gray-300 text-xs font-mono flex items-center justify-center cursor-pointer" title="Subir 1 Hz">+</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Notification Toast Banner -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7">
+
+    <!-- ==================== VIEW 1: TUNER ==================== -->
+    <section id="viewTuner" class="space-y-6">
+
+      <!-- Instrument & Preset Selector Bar -->
+      <div class="bg-carbon-900 border border-carbon-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <!-- Instrument Category Pills -->
+          <div class="space-y-1.5">
+            <label class="text-[11px] uppercase tracking-wider font-semibold text-gray-400 block">Instrumento</label>
+            <div id="instrumentPills" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <!-- Preset Dropdown + Mode Toggle -->
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+            <div class="flex-1 sm:min-w-[230px]">
+              <label for="tuningPresetSelect" class="text-[11px] uppercase tracking-wider font-semibold text-gray-400 block mb-1.5">Afinación</label>
+              <select id="tuningPresetSelect" onchange="handlePresetChange(this.value)" class="w-full bg-carbon-950 border border-carbon-700 text-gray-100 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-emerald-500 transition-colors"></select>
+            </div>
+
+            <!-- Auto / Manual String Detection Mode -->
+            <div>
+              <label class="text-[11px] uppercase tracking-wider font-semibold text-gray-400 block mb-1.5">Selección de cuerda</label>
+              <div class="grid grid-cols-2 bg-carbon-950 p-1 rounded-xl border border-carbon-800">
+                <button id="modeAutoBtn" type="button" onclick="setSelectionMode('auto')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 cursor-pointer">
+                  Automático
+                </button>
+                <button id="modeManualBtn" type="button" onclick="setSelectionMode('manual')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-gray-400 hover:text-gray-200 cursor-pointer">
+                  Manual
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile A4 Calibration Row -->
+        <div class="flex md:hidden items-center justify-between pt-3 border-t border-carbon-800/80 text-xs">
+          <span class="text-gray-400">Calibración de referencia (La4):</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="changeCalibration(-1)" class="w-7 h-7 rounded-lg bg-carbon-800 text-gray-200 font-mono">-</button>
+            <span id="a4DisplayMobile" class="font-mono font-semibold text-gray-100 w-14 text-center">440 Hz</span>
+            <button type="button" onclick="changeCalibration(1)" class="w-7 h-7 rounded-lg bg-carbon-800 text-gray-200 font-mono">+</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Grid: Needle Gauge + Interactive Headstock -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- LEFT COLUMN: PRECISION NEEDLE GAUGE & AUDIO CONTROLS (7 cols) -->
+        <div id="gaugeCard" class="lg:col-span-7 bg-carbon-900 border border-carbon-800 rounded-2xl p-5 sm:p-6 transition-all duration-300 flex flex-col justify-between">
+
+          <!-- Top Readout: Target Note & Status Pill -->
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <span class="text-xs uppercase tracking-wider text-gray-400 font-medium">Nota objetivo</span>
+              <div class="flex items-baseline gap-3 mt-1">
+                <span id="targetNoteDisplay" class="font-mono text-4xl sm:text-5xl font-bold tracking-tight text-white transition-colors duration-200">E2</span>
+                <span id="targetStringBadge" class="px-2.5 py-1 rounded-lg bg-carbon-800 border border-carbon-700 text-xs font-mono text-gray-300">Cuerda 6</span>
+              </div>
+            </div>
+
+            <div class="text-right flex flex-col items-end">
+              <div id="tuningStatusBadge" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 transition-all duration-200 flex items-center gap-2">
+                <span id="micLiveDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="statusBadgeText">Iniciando micrófono...</span>
+              </div>
+              <p id="tuningActionHint" class="text-xs text-gray-400 mt-2 font-medium h-4">Toca cualquier cuerda de tu instrumento</p>
+            </div>
+          </div>
+
+          <!-- CANVAS NEEDLE METER -->
+          <div class="relative w-full my-4 flex flex-col items-center">
+            <div id="canvasWrapper" class="w-full max-w-[460px] aspect-[1.85/1] relative">
+              <canvas id="tunerCanvas" class="w-full h-full block"></canvas>
+            </div>
+
+            <!-- Cents & Frequency Telemetry Strip -->
+            <div class="w-full grid grid-cols-3 gap-2 sm:gap-3 mt-2 bg-carbon-950/90 border border-carbon-800 rounded-xl p-3">
+              <div class="text-center border-r border-carbon-800">
+                <span class="text-[10px] uppercase tracking-wider text-gray-500 block">Detectada</span>
+                <span id="detectedFreqDisplay" class="font-mono text-sm sm:text-base font-semibold text-gray-200 mt-0.5 block">--- Hz</span>
+              </div>
+              <div class="text-center border-r border-carbon-800">
+                <span class="text-[10px] uppercase tracking-wider text-gray-500 block">Desviación</span>
+                <span id="centsDisplay" class="font-mono text-sm sm:text-base font-bold text-gray-400 mt-0.5 block">0 cents</span>
+              </div>
+              <div class="text-center">
+                <span class="text-[10px] uppercase tracking-wider text-gray-500 block">Objetivo</span>
+                <span id="targetFreqDisplay" class="font-mono text-sm sm:text-base font-semibold text-gray-200 mt-0.5 block">82.41 Hz</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Controls -->
+          <div class="space-y-4 pt-2 border-t border-carbon-800/80">
+            <div class="flex items-center gap-3">
+              <div class="flex items-center gap-1.5 w-24 shrink-0">
+                <span id="micIndicatorLed" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="micStateLabel" class="text-[11px] font-mono text-gray-300 truncate">MIC LISTO</span>
+              </div>
+              <div class="flex-1 h-2.5 bg-carbon-950 rounded-full overflow-hidden border border-carbon-800 p-0.5">
+                <div id="volumeBar" class="h-full w-0 rounded-full bg-gradient-to-r from-emerald-500 via-emerald-400 to-amber-400 transition-all duration-75"></div>
+              </div>
+              <span id="detectedNoteSmall" class="font-mono text-xs font-semibold text-emerald-400 w-12 text-right">--</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button id="retryMicBtn" type="button" onclick="forceStartMicrophone()" class="hidden py-2.5 px-3.5 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 transition-all bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/50 cursor-pointer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                </svg>
+                <span>Permitir micrófono</span>
+              </button>
+
+              <button id="refToneBtn" type="button" onclick="toggleReferenceTone()" class="flex-1 min-w-[170px] py-2.5 px-4 rounded-xl font-medium text-xs sm:text-sm flex items-center justify-center gap-2 transition-all bg-carbon-800 hover:bg-carbon-700 text-gray-100 border border-carbon-700 cursor-pointer">
+                <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M8 5v14l11-7z"/>
+                </svg>
+                <span id="refToneLabel">Escuchar Tono (<span id="refToneNoteText">E2</span>)</span>
+              </button>
+
+              <button type="button" onclick="playArpeggioPreview()" title="Reproducir cuerdas en secuencia" class="py-2.5 px-3.5 rounded-xl font-medium text-xs flex items-center justify-center gap-1.5 transition-all bg-carbon-950 hover:bg-carbon-800 text-gray-300 border border-carbon-800 cursor-pointer">
+                <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+                </svg>
+                <span class="hidden sm:inline">Arpegio</span>
+              </button>
+
+              <button id="simToggleBtn" type="button" onclick="toggleSimulatorPanel()" title="Probar aguja sin instrumento físico" class="py-2.5 px-3.5 rounded-xl font-medium text-xs flex items-center justify-center gap-1.5 transition-all bg-carbon-950 hover:bg-carbon-800 text-gray-300 border border-carbon-800 cursor-pointer">
+                <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M4 14a8 8 0 0 1 16 0"/><path d="M12 14l4-4"/>
+                </svg>
+                <span>Simulador</span>
+              </button>
+            </div>
+
+            <div id="simulatorDrawer" class="hidden bg-carbon-950 border border-carbon-800 rounded-xl p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-sky-300">Simulador de afinación (prueba de aguja)</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="setSimulatedCents(-18)" class="px-2 py-0.5 rounded bg-carbon-800 hover:bg-carbon-700 text-[11px] text-amber-300 cursor-pointer">-18c</button>
+                  <button type="button" onclick="setSimulatedCents(0)" class="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-[11px] text-emerald-300 font-semibold cursor-pointer">0c (Verde)</button>
+                  <button type="button" onclick="setSimulatedCents(18)" class="px-2 py-0.5 rounded bg-carbon-800 hover:bg-carbon-700 text-[11px] text-rose-300 cursor-pointer">+18c</button>
+                </div>
+              </div>
+              <input id="simCentsSlider" type="range" min="-45" max="45" value="-18" oninput="updateSimulatedCents(this.value)" class="w-full accent-emerald-400 cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: INTERACTIVE HEADSTOCK DIAGRAM (5 cols) -->
+        <div class="lg:col-span-5 bg-carbon-900 border border-carbon-800 rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-white">Clavijero interactivo</h2>
+              <p class="text-xs text-gray-400">Toca una clavija para fijarla y escuchar su tono</p>
+            </div>
+            <span id="stringCountPill" class="px-2.5 py-1 rounded-lg bg-carbon-950 border border-carbon-800 font-mono text-xs text-gray-300">6 cuerdas</span>
+          </div>
+
+          <div id="headstockVisualizer" class="relative w-full min-h-[290px] bg-carbon-950/80 border border-carbon-800/90 rounded-2xl p-3 sm:p-4 flex items-center justify-center overflow-hidden"></div>
+
+          <div class="mt-4 pt-3 border-t border-carbon-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+              <span>Seleccionada</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              <span>Afinada en verde</span>
+            </div>
+            <button type="button" onclick="tunedStringsSet.clear(); renderHeadstock();" class="text-gray-400 hover:text-white underline underline-offset-2 cursor-pointer">
+              Reiniciar marcas
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: CUSTOM HEADSTOCK BUILDER & MANAGER ==================== -->
+    <section id="viewBuilder" style="display: none;" class="space-y-6">
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- LEFT: CREATOR FORM (7 cols) -->
+        <div class="lg:col-span-7 bg-carbon-900 border border-carbon-800 rounded-2xl p-5 sm:p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-carbon-800 pb-4">
+            <div>
+              <h2 id="builderFormTitle" class="text-lg font-bold text-white">Crear Clavijero y Afinación</h2>
+              <p class="text-xs text-gray-400 mt-0.5">Elige cuántas clavijas van a cada lado (máx. 10 por lado), pulsa Aceptar y asigna el tono de cada una</p>
+            </div>
+            <button type="button" id="cancelEditBtn" onclick="resetBuilderForm()" class="hidden px-3 py-1.5 rounded-lg bg-carbon-800 hover:bg-carbon-700 text-xs text-gray-300 cursor-pointer">
+              Cancelar edición
+            </button>
+          </div>
+
+          <input type="hidden" id="editingCustomId" value="" />
+
+          <!-- Instrument Name -->
+          <div>
+            <label for="customNameInput" class="block text-xs font-medium text-gray-300 mb-1.5">Nombre del instrumento o afinación *</label>
+            <input id="customNameInput" type="text" placeholder="Ej. Charango Boliviano, Guitarra 12 Cuerdas, Bajo 5 Cuerdas, Requinto..." class="w-full bg-carbon-950 border border-carbon-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <!-- Quick Headstock Presets -->
+          <div class="space-y-1.5">
+            <span class="block text-[11px] uppercase tracking-wider font-semibold text-gray-400">Plantillas rápidas de clavijero</span>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="applyHeadstockTemplate(3, 3, 'Guitarra 3+3')" class="px-2.5 py-1.5 rounded-lg bg-carbon-950 hover:bg-carbon-800 border border-carbon-800 hover:border-emerald-500/40 text-xs text-gray-300 transition-colors cursor-pointer">
+                3 + 3 Clásica
+              </button>
+              <button type="button" onclick="applyHeadstockTemplate(5, 5, 'Charango 5+5')" class="px-2.5 py-1.5 rounded-lg bg-carbon-950 hover:bg-carbon-800 border border-carbon-800 hover:border-emerald-500/40 text-xs text-gray-300 transition-colors cursor-pointer">
+                5 + 5 Charango
+              </button>
+              <button type="button" onclick="applyHeadstockTemplate(6, 6, 'Guitarra 12 Cuerdas')" class="px-2.5 py-1.5 rounded-lg bg-carbon-950 hover:bg-carbon-800 border border-carbon-800 hover:border-emerald-500/40 text-xs text-gray-300 transition-colors cursor-pointer">
+                6 + 6 (12 Cuerdas)
+              </button>
+              <button type="button" onclick="applyHeadstockTemplate(6, 0, 'En línea 6+0')" class="px-2.5 py-1.5 rounded-lg bg-carbon-950 hover:bg-carbon-800 border border-carbon-800 hover:border-emerald-500/40 text-xs text-gray-300 transition-colors cursor-pointer">
+                6 + 0 En línea
+              </button>
+              <button type="button" onclick="applyHeadstockTemplate(2, 2, 'Ukelele / Violín 2+2')" class="px-2.5 py-1.5 rounded-lg bg-carbon-950 hover:bg-carbon-800 border border-carbon-800 hover:border-emerald-500/40 text-xs text-gray-300 transition-colors cursor-pointer">
+                2 + 2 Ukelele
+              </button>
+            </div>
+          </div>
+
+          <!-- Independent Left & Right Peg Counters (0 to 10 each) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-carbon-950/70 border border-carbon-800 rounded-2xl p-4">
+            <div>
+              <label for="leftPegCountInput" class="text-xs font-semibold text-gray-200 mb-1.5 flex items-center justify-between gap-2">
+                <span>Clavijas Lado Izquierdo</span>
+                <span class="font-mono text-[11px] text-emerald-400 shrink-0">0 – 10</span>
+              </label>
+              <div class="flex items-center gap-2">
+                <button id="leftMinusBtn" type="button" class="w-10 h-10 shrink-0 rounded-xl bg-carbon-800 hover:bg-carbon-700 active:scale-95 text-gray-200 font-mono text-base font-bold transition-all select-none cursor-pointer">-</button>
+                <input id="leftPegCountInput" type="number" min="0" max="10" step="1" value="3" class="w-full min-w-0 h-10 bg-carbon-900 border border-carbon-700 rounded-xl text-center font-mono text-base font-bold text-white focus:outline-none focus:border-emerald-500" />
+                <button id="leftPlusBtn" type="button" class="w-10 h-10 shrink-0 rounded-xl bg-carbon-800 hover:bg-carbon-700 active:scale-95 text-gray-200 font-mono text-base font-bold transition-all select-none cursor-pointer">+</button>
+              </div>
+            </div>
+
+            <div>
+              <label for="rightPegCountInput" class="text-xs font-semibold text-gray-200 mb-1.5 flex items-center justify-between gap-2">
+                <span>Clavijas Lado Derecho</span>
+                <span class="font-mono text-[11px] text-emerald-400 shrink-0">0 – 10</span>
+              </label>
+              <div class="flex items-center gap-2">
+                <button id="rightMinusBtn" type="button" class="w-10 h-10 shrink-0 rounded-xl bg-carbon-800 hover:bg-carbon-700 active:scale-95 text-gray-200 font-mono text-base font-bold transition-all select-none cursor-pointer">-</button>
+                <input id="rightPegCountInput" type="number" min="0" max="10" step="1" value="3" class="w-full min-w-0 h-10 bg-carbon-900 border border-carbon-700 rounded-xl text-center font-mono text-base font-bold text-white focus:outline-none focus:border-emerald-500" />
+                <button id="rightPlusBtn" type="button" class="w-10 h-10 shrink-0 rounded-xl bg-carbon-800 hover:bg-carbon-700 active:scale-95 text-gray-200 font-mono text-base font-bold transition-all select-none cursor-pointer">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Explicit Aceptar Button -->
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-carbon-950/90 border border-carbon-800 rounded-xl px-4 py-3">
+            <div class="space-y-0.5 min-w-0">
+              <div class="text-xs text-gray-300">
+                <span class="font-semibold text-white">Cantidad elegida:</span>
+                <span id="pendingPegSummary" class="font-mono text-sky-300 ml-1">3 Izq · 3 Der (6 clavijas)</span>
+              </div>
+              <div id="confirmedPegStatus" class="text-[11px] font-mono text-emerald-400">
+                ✓ Confirmado: 3 Izq · 3 Der (6 clavijas)
+              </div>
+            </div>
+            <button id="acceptPegCountsBtn" type="button" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 font-semibold text-xs sm:text-sm transition-all shadow-sm flex items-center gap-1.5 shrink-0 cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Aceptar clavijas</span>
+            </button>
+          </div>
+
+          <!-- Split Left / Right Visual Pegs Pitch Assigner -->
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="text-xs font-semibold uppercase tracking-wider text-gray-400">Tono de cada clavija (Do–Si · Octavas 2, 3 y 4)</label>
+              <div class="flex flex-wrap items-center gap-3">
+                <button type="button" onclick="previewCustomBuilderSequence()" class="text-xs font-medium text-emerald-400 hover:text-emerald-300 flex items-center gap-1 transition-colors cursor-pointer">
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                  <span>Escuchar secuencia</span>
+                </button>
+                <span class="text-[11px] text-gray-500 font-mono">Total: <span id="builderTotalPegsBadge" class="text-emerald-400 font-bold">6</span> · A4 = <span id="builderA4Ref">440</span> Hz</span>
+              </div>
+            </div>
+
+            <div id="builderPegsContainer" class="grid grid-cols-1 xl:grid-cols-2 gap-4 max-h-[520px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- Save / Use Actions -->
+          <div class="pt-3 border-t border-carbon-800 flex flex-wrap items-center gap-3">
+            <button id="saveAndUseTuningBtn" type="button" class="flex-1 min-w-[210px] py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-carbon-950 font-semibold text-sm transition-all shadow-lg shadow-emerald-500/15 cursor-pointer">
+              Guardar afinación y usar en Afinador
+            </button>
+            <button id="saveOnlyTuningBtn" type="button" class="py-3 px-4 rounded-xl bg-carbon-800 hover:bg-carbon-700 active:scale-[0.99] text-gray-200 font-medium text-sm border border-carbon-700 transition-colors cursor-pointer">
+              Guardar afinación
+            </button>
+          </div>
+        </div>
+
+        <!-- RIGHT: SAVED TUNINGS & JSON IMPORT/EXPORT (5 cols) -->
+        <div class="lg:col-span-5 space-y-6">
+
+          <!-- Live Mini Preview of Custom Headstock -->
+          <div class="bg-carbon-900 border border-carbon-800 rounded-2xl p-5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3">Vista previa del clavijero</h3>
+            <div id="builderPreviewBox" class="bg-carbon-950 border border-carbon-800 rounded-xl p-4 min-h-[210px] flex items-center justify-center overflow-hidden"></div>
+          </div>
+
+          <!-- Saved Custom Tunings List + Backup Tools -->
+          <div class="bg-carbon-900 border border-carbon-800 rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-white">Mis Afinaciones Guardadas</h3>
+                <p class="text-xs text-gray-400">Almacenadas en tu navegador o listas para exportar</p>
+              </div>
+            </div>
+
+            <!-- Import / Export JSON Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button type="button" onclick="exportAllCustomTunings()" class="py-2.5 px-3 rounded-xl bg-carbon-850 hover:bg-carbon-800 border border-carbon-700 text-xs font-medium text-gray-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                <svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span>Descargar (.json)</span>
+              </button>
+
+              <label class="py-2.5 px-3 rounded-xl bg-carbon-850 hover:bg-carbon-800 border border-carbon-700 text-xs font-medium text-gray-200 flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                <svg class="w-4 h-4 text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                <span>Subir archivo (.json)</span>
+                <input id="importJsonInput" type="file" accept=".json,application/json" onchange="importCustomTuningsFromFile(event)" class="hidden" />
+              </label>
+            </div>
+
+            <!-- Saved List -->
+            <div id="savedCustomList" class="space-y-2.5 max-h-[300px] overflow-y-auto pr-1"></div>
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. MUSICAL THEORY, SOLFÈGE (DO-SI) & FREQUENCY ENGINE
+     * ============================================================================
+     */
+    const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const OCTAVES = [2, 3, 4];
+
+    const SOLFEGE_BY_NOTE = {
+      'C': 'Do',
+      'C#': 'Do♯',
+      'D': 'Re',
+      'D#': 'Re♯',
+      'E': 'Mi',
+      'F': 'Fa',
+      'F#': 'Fa♯',
+      'G': 'Sol',
+      'G#': 'Sol♯',
+      'A': 'La',
+      'A#': 'La♯',
+      'B': 'Si',
+    };
+
+    function formatNoteLabel(note, octave) {
+      const solfege = SOLFEGE_BY_NOTE[note] || note;
+      return `${solfege}${octave} (${note}${octave})`;
+    }
+
+    function formatShortNote(note, octave) {
+      const solfege = SOLFEGE_BY_NOTE[note] || note;
+      return `${solfege}${octave}`;
+    }
+
+    let a4Calibration = 440;
+
+    function getMidiNumber(note, octave) {
+      const semitone = NOTE_NAMES.indexOf(note);
+      const safeSemitone = semitone >= 0 ? semitone : 0;
+      return (octave + 1) * 12 + safeSemitone;
+    }
+
+    function getFrequency(note, octave, refA4 = a4Calibration) {
+      const midi = getMidiNumber(note, octave);
+      return refA4 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function getCentsDifference(detectedFreq, targetFreq) {
+      return 1200 * Math.log2(detectedFreq / targetFreq);
+    }
+
+    function frequencyToNoteData(freq, refA4 = a4Calibration) {
+      const midiFloat = 69 + 12 * Math.log2(freq / refA4);
+      const midiRounded = Math.round(midiFloat);
+      const cents = (midiFloat - midiRounded) * 100;
+      const noteIndex = ((midiRounded % 12) + 12) % 12;
+      const octave = Math.floor(midiRounded / 12) - 1;
+      const noteName = NOTE_NAMES[noteIndex];
+      return {
+        note: noteName,
+        octave,
+        cents,
+        midi: midiRounded,
+        label: `${noteName}${octave}`,
+      };
+    }
+
+    /**
+     * ============================================================================
+     * 2. BUILT-IN STRING INSTRUMENTS & TUNING PRESETS
+     * ============================================================================
+     */
+    const BUILTIN_INSTRUMENTS = [
+      {
+        id: 'guitar',
+        name: 'Guitarra',
+        presets: [
+          {
+            id: 'guitar-std',
+            name: 'Estándar (E A D G B E)',
+            leftCount: 3,
+            rightCount: 3,
+            strings: [
+              { stringNum: 6, note: 'E', octave: 2 },
+              { stringNum: 5, note: 'A', octave: 2 },
+              { stringNum: 4, note: 'D', octave: 3 },
+              { stringNum: 3, note: 'G', octave: 3 },
+              { stringNum: 2, note: 'B', octave: 3 },
+              { stringNum: 1, note: 'E', octave: 4 },
+            ],
+          },
+          {
+            id: 'guitar-drop-d',
+            name: 'Drop D (D A D G B E)',
+            leftCount: 3,
+            rightCount: 3,
+            strings: [
+              { stringNum: 6, note: 'D', octave: 2 },
+              { stringNum: 5, note: 'A', octave: 2 },
+              { stringNum: 4, note: 'D', octave: 3 },
+              { stringNum: 3, note: 'G', octave: 3 },
+              { stringNum: 2, note: 'B', octave: 3 },
+              { stringNum: 1, note: 'E', octave: 4 },
+            ],
+          },
+          {
+            id: 'guitar-eb',
+            name: 'Medio tono abajo (Eb Ab Db Gb Bb Eb)',
+            leftCount: 3,
+            rightCount: 3,
+            strings: [
+              { stringNum: 6, note: 'D#', octave: 2 },
+              { stringNum: 5, note: 'G#', octave: 2 },
+              { stringNum: 4, note: 'C#', octave: 3 },
+              { stringNum: 3, note: 'F#', octave: 3 },
+              { stringNum: 2, note: 'A#', octave: 3 },
+              { stringNum: 1, note: 'D#', octave: 4 },
+            ],
+          },
+          {
+            id: 'guitar-open-g',
+            name: 'Open G (D G D G B D)',
+            leftCount: 3,
+            rightCount: 3,
+            strings: [
+              { stringNum: 6, note: 'D', octave: 2 },
+              { stringNum: 5, note: 'G', octave: 2 },
+              { stringNum: 4, note: 'D', octave: 3 },
+              { stringNum: 3, note: 'G', octave: 3 },
+              { stringNum: 2, note: 'B', octave: 3 },
+              { stringNum: 1, note: 'D', octave: 4 },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'ukulele',
+        name: 'Ukelele',
+        presets: [
+          {
+            id: 'uke-std',
+            name: 'Estándar High-G (G4 C4 E4 A4)',
+            leftCount: 2,
+            rightCount: 2,
+            strings: [
+              { stringNum: 4, note: 'G', octave: 4 },
+              { stringNum: 3, note: 'C', octave: 4 },
+              { stringNum: 2, note: 'E', octave: 4 },
+              { stringNum: 1, note: 'A', octave: 4 },
+            ],
+          },
+          {
+            id: 'uke-low-g',
+            name: 'Low-G (G3 C4 E4 A4)',
+            leftCount: 2,
+            rightCount: 2,
+            strings: [
+              { stringNum: 4, note: 'G', octave: 3 },
+              { stringNum: 3, note: 'C', octave: 4 },
+              { stringNum: 2, note: 'E', octave: 4 },
+              { stringNum: 1, note: 'A', octave: 4 },
+            ],
+          },
+          {
+            id: 'uke-baritone',
+            name: 'Barítono (D3 G3 B3 E4)',
+            leftCount: 2,
+            rightCount: 2,
+            strings: [
+              { stringNum: 4, note: 'D', octave: 3 },
+              { stringNum: 3, note: 'G', octave: 3 },
+              { stringNum: 2, note: 'B', octave: 3 },
+              { stringNum: 1, note: 'E', octave: 4 },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'violin',
+        name: 'Violín',
+        presets: [
+          {
+            id: 'violin-std',
+            name: 'Estándar Quinta justa (G3 D4 A4 E5)',
+            leftCount: 2,
+            rightCount: 2,
+            strings: [
+              { stringNum: 4, note: 'G', octave: 3 },
+              { stringNum: 3, note: 'D', octave: 4 },
+              { stringNum: 2, note: 'A', octave: 4 },
+              { stringNum: 1, note: 'E', octave: 5 },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'mandolin',
+        name: 'Mandolina',
+        presets: [
+          {
+            id: 'mandolin-std',
+            name: 'Estándar (G3 D4 A4 E5)',
+            leftCount: 4,
+            rightCount: 4,
+            strings: [
+              { stringNum: 8, note: 'G', octave: 3, pairLabel: 'Par G3 (8)' },
+              { stringNum: 7, note: 'G', octave: 3, pairLabel: 'Par G3 (7)' },
+              { stringNum: 6, note: 'D', octave: 4, pairLabel: 'Par D4 (6)' },
+              { stringNum: 5, note: 'D', octave: 4, pairLabel: 'Par D4 (5)' },
+              { stringNum: 4, note: 'A', octave: 4, pairLabel: 'Par A4 (4)' },
+              { stringNum: 3, note: 'A', octave: 4, pairLabel: 'Par A4 (3)' },
+              { stringNum: 2, note: 'E', octave: 5, pairLabel: 'Par E5 (2)' },
+              { stringNum: 1, note: 'E', octave: 5, pairLabel: 'Par E5 (1)' },
+            ],
+          },
+        ],
+      },
+    ];
+
+    /**
+     * ============================================================================
+     * 3. APPLICATION STATE & STORAGE
+     * ============================================================================
+     */
+    const STORAGE_KEY = 'tunerlab_custom_tunings_v1';
+
+    let customTunings = [];
+    let activeInstrumentId = 'guitar';
+    let activePresetId = 'guitar-std';
+    let selectedStringIndex = 0;
+    let selectionMode = 'auto';
+    let tunedStringsSet = new Set();
+
+    let audioCtx = null;
+    let analyserNode = null;
+    let micStream = null;
+    let isListening = false;
+    let micPermissionBlocked = false;
+    let rafId = null;
+
+    let isSimulating = false;
+    let simulatedCentsOffset = -18;
+
+    let displayedCents = 0;
+    let targetNeedleCents = 0;
+    let currentDetectedFreq = null;
+    let isCurrentlyInTune = false;
+    let inTuneFrames = 0;
+    let lastChimeTime = 0;
+
+    let refOscillator = null;
+    let refGain = null;
+    let isPlayingRef = false;
+    let toneCtx = null;
+
+    function loadCustomTunings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            customTunings = parsed;
+          }
+        }
+      } catch (err) {
+        console.warn('No se pudieron cargar las afinaciones guardadas:', err);
+        customTunings = [];
+      }
+      updateCustomBadge();
+    }
+
+    function persistCustomTunings() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(customTunings));
+      } catch (err) {
+        showToast('No se pudo guardar en el almacenamiento local.', 'error');
+      }
+      updateCustomBadge();
+    }
+
+    function updateCustomBadge() {
+      const badge = document.getElementById('customCountBadge');
+      if (badge) badge.textContent = customTunings.length;
+    }
+
+    function getAllInstrumentGroups() {
+      const customAsInstruments = customTunings.map((ct) => ({
+        id: ct.id,
+        name: ct.name,
+        isCustomInstrument: true,
+        leftCount: ct.leftCount,
+        rightCount: ct.rightCount,
+        layout: ct.layout || 'split',
+        presets: [
+          {
+            id: `${ct.id}__default`,
+            name: `${ct.name} (${ct.strings.map((s) => `${SOLFEGE_BY_NOTE[s.note] || s.note}${s.octave}`).join(' · ')})`,
+            leftCount: ct.leftCount,
+            rightCount: ct.rightCount,
+            layout: ct.layout || 'split',
+            isCustom: true,
+            strings: ct.strings,
+          },
+        ],
+      }));
+
+      return [...BUILTIN_INSTRUMENTS, ...customAsInstruments];
+    }
+
+    function getActiveInstrument() {
+      const groups = getAllInstrumentGroups();
+      return groups.find((g) => g.id === activeInstrumentId) || groups[0];
+    }
+
+    function getActivePreset() {
+      const inst = getActiveInstrument();
+      return inst.presets.find((p) => p.id === activePresetId) || inst.presets[0];
+    }
+
+    /**
+     * ============================================================================
+     * 4. UI RENDERING: INSTRUMENT TABS, PRESETS & HEADSTOCK
+     * ============================================================================
+     */
+    function renderInstrumentPills() {
+      const container = document.getElementById('instrumentPills');
+      if (!container) return;
+      const groups = getAllInstrumentGroups();
+      container.innerHTML = '';
+
+      groups.forEach((group) => {
+        const isActive = group.id === activeInstrumentId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 border cursor-pointer ${
+          isActive
+            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/50 shadow-sm'
+            : 'bg-carbon-950 text-gray-300 border-carbon-800 hover:border-carbon-700 hover:text-white'
+        }`;
+        btn.innerHTML = `
+          <span>${escapeHTML(group.name)}</span>
+          ${group.isCustomInstrument ? `<span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">${group.presets[0].strings.length}c</span>` : ''}
+        `;
+        btn.onclick = () => selectInstrument(group.id);
+        container.appendChild(btn);
+      });
+    }
+
+    function selectInstrument(instId) {
+      activeInstrumentId = instId;
+      const inst = getActiveInstrument();
+      activePresetId = inst.presets[0].id;
+      selectedStringIndex = 0;
+      tunedStringsSet.clear();
+      renderInstrumentPills();
+      renderPresetDropdown();
+      renderHeadstock();
+      updateTargetReadout();
+      if (isPlayingRef) startReferenceTone();
+    }
+
+    function renderPresetDropdown() {
+      const select = document.getElementById('tuningPresetSelect');
+      if (!select) return;
+      const inst = getActiveInstrument();
+      select.innerHTML = '';
+
+      inst.presets.forEach((preset) => {
+        const opt = document.createElement('option');
+        opt.value = preset.id;
+        opt.textContent = preset.name;
+        if (preset.id === activePresetId) opt.selected = true;
+        select.appendChild(opt);
+      });
+    }
+
+    function handlePresetChange(presetId) {
+      activePresetId = presetId;
+      selectedStringIndex = 0;
+      tunedStringsSet.clear();
+      renderHeadstock();
+      updateTargetReadout();
+      if (isPlayingRef) startReferenceTone();
+    }
+
+    function setSelectionMode(mode) {
+      selectionMode = mode;
+      const autoBtn = document.getElementById('modeAutoBtn');
+      const manualBtn = document.getElementById('modeManualBtn');
+
+      if (mode === 'auto') {
+        autoBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 cursor-pointer';
+        manualBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-gray-400 hover:text-gray-200 border border-transparent cursor-pointer';
+      } else {
+        manualBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-sky-500/15 text-sky-400 border border-sky-500/30 cursor-pointer';
+        autoBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-gray-400 hover:text-gray-200 border border-transparent cursor-pointer';
+      }
+    }
+
+    function selectStringPeg(index) {
+      selectedStringIndex = index;
+      setSelectionMode('manual');
+      renderHeadstock();
+      updateTargetReadout();
+      playPluckSound(getFrequency(getActivePreset().strings[index].note, getActivePreset().strings[index].octave));
+    }
+
+    function renderHeadstock(targetElementId = 'headstockVisualizer', overridePreset = null, interactive = true) {
+      const container = document.getElementById(targetElementId);
+      if (!container) return;
+      const preset = overridePreset || getActivePreset();
+      const strings = preset.strings || [];
+
+      if (interactive) {
+        document.getElementById('stringCountPill').textContent = `${strings.length} ${strings.length === 1 ? 'cuerda' : 'cuerdas'}`;
+      }
+
+      let leftPegs = [];
+      let rightPegs = [];
+
+      const hasExplicitSides = strings.some((s) => s.side === 'left' || s.side === 'right');
+      if (hasExplicitSides) {
+        leftPegs = strings
+          .map((s, idx) => ({ ...s, idx }))
+          .filter((s) => s.side === 'left')
+          .reverse();
+        rightPegs = strings
+          .map((s, idx) => ({ ...s, idx }))
+          .filter((s) => s.side === 'right');
+      } else if (preset.layout === 'inline-left') {
+        leftPegs = strings.map((s, idx) => ({ ...s, idx })).reverse();
+      } else if (preset.layout === 'inline-right') {
+        rightPegs = strings.map((s, idx) => ({ ...s, idx })).reverse();
+      } else {
+        const leftCount = typeof preset.leftCount === 'number' ? preset.leftCount : Math.ceil(strings.length / 2);
+        leftPegs = strings
+          .slice(0, leftCount)
+          .map((s, i) => ({ ...s, idx: i }))
+          .reverse();
+        rightPegs = strings
+          .slice(leftCount)
+          .map((s, i) => ({ ...s, idx: leftCount + i }));
+      }
+
+      const buildPegHTML = (peg, side) => {
+        const freq = getFrequency(peg.note, peg.octave).toFixed(1);
+        const isSelected = interactive && peg.idx === selectedStringIndex;
+        const isTuned = interactive && tunedStringsSet.has(peg.idx);
+
+        let cardClass = 'border-carbon-700/90 bg-carbon-900/95 hover:border-gray-500 text-gray-200';
+        let knobClass = 'tuner-knob border-gray-500/60';
+        let knobRotation = (peg.idx * 27) % 60 - 30;
+
+        if (isTuned) {
+          cardClass = 'border-emerald-500/75 bg-emerald-500/15 text-emerald-200 shadow-[0_0_16px_rgba(16,185,129,0.25)]';
+          knobClass = 'tuner-knob tuner-knob-tuned border-emerald-400';
+          knobRotation = 0;
+        } else if (isSelected) {
+          cardClass = 'border-sky-400 bg-sky-500/15 text-white shadow-[0_0_14px_rgba(56,189,248,0.28)]';
+          knobClass = 'tuner-knob tuner-knob-selected border-sky-300';
+          knobRotation = 18;
+        }
+
+        const clickAttr = interactive ? `onclick="selectStringPeg(${peg.idx})"` : '';
+        const cursorClass = interactive ? 'cursor-pointer active:scale-95' : 'cursor-default';
+
+        const mechanicalKeyHTML = `
+          <div class="flex items-center ${side === 'left' ? 'flex-row' : 'flex-row-reverse'} shrink-0">
+            <div style="transform: rotate(${knobRotation}deg)" class="w-4 h-7 rounded-[4px] border ${knobClass} flex items-center justify-center">
+              <div class="w-2.5 h-[1px] bg-white/30 rounded-full"></div>
+            </div>
+            <div class="w-2.5 h-2 tuner-shaft border-y border-gray-600"></div>
+            <div class="w-1.5 h-3.5 bg-gray-400/80 rounded-xs border border-gray-600"></div>
+          </div>
+        `;
+
+        return `
+          <div class="flex items-center ${side === 'left' ? 'justify-end' : 'justify-start'} gap-1 w-full">
+            ${
+              side === 'left'
+                ? `
+              <div class="flex items-center gap-1.5 w-full justify-end">
+                ${mechanicalKeyHTML}
+                <button type="button" ${clickAttr} class="${cursorClass} group flex items-center gap-2 px-2.5 py-1.5 rounded-xl border transition-all duration-150 ${cardClass} flex-1 max-w-[126px] justify-between">
+                  <div class="text-left leading-tight">
+                    <div class="font-mono text-xs sm:text-sm font-bold flex items-center gap-1">
+                      <span>${peg.note}<span class="text-[10px] opacity-75">${peg.octave}</span></span>
+                      ${isTuned ? '<span class="text-emerald-400 text-xs">✓</span>' : ''}
+                    </div>
+                    <div class="font-mono text-[9px] sm:text-[10px] text-gray-400">${freq} Hz</div>
+                  </div>
+                  <span class="w-5 h-5 rounded-full bg-carbon-950 border border-carbon-700 font-mono text-[10px] flex items-center justify-center text-gray-300 shrink-0">
+                    ${peg.stringNum}
+                  </span>
+                </button>
+              </div>
+            `
+                : `
+              <div class="flex items-center gap-1.5 w-full justify-start">
+                <button type="button" ${clickAttr} class="${cursorClass} group flex items-center gap-2 px-2.5 py-1.5 rounded-xl border transition-all duration-150 ${cardClass} flex-1 max-w-[126px] justify-between">
+                  <span class="w-5 h-5 rounded-full bg-carbon-950 border border-carbon-700 font-mono text-[10px] flex items-center justify-center text-gray-300 shrink-0">
+                    ${peg.stringNum}
+                  </span>
+                  <div class="text-right leading-tight">
+                    <div class="font-mono text-xs sm:text-sm font-bold flex items-center justify-end gap-1">
+                      ${isTuned ? '<span class="text-emerald-400 text-xs">✓</span>' : ''}
+                      <span>${peg.note}<span class="text-[10px] opacity-75">${peg.octave}</span></span>
+                    </div>
+                    <div class="font-mono text-[9px] sm:text-[10px] text-gray-400">${freq} Hz</div>
+                  </div>
+                </button>
+                ${mechanicalKeyHTML}
+              </div>
+            `
+            }
+          </div>
+        `;
+      };
+
+      const stringLinesHTML = strings
+        .map((s, idx) => {
+          const isSel = interactive && idx === selectedStringIndex;
+          const isTun = interactive && tunedStringsSet.has(idx);
+          const color = isSel
+            ? 'bg-emerald-400 shadow-[0_0_8px_#34d399] string-active'
+            : isTun
+            ? 'bg-emerald-500/80'
+            : 'bg-gray-500/50';
+          return `<div class="w-[1.5px] h-full ${color} transition-colors"></div>`;
+        })
+        .join('');
+
+      const minNeckHeight = Math.max(230, Math.max(leftPegs.length, rightPegs.length) * 52 + 40);
+
+      container.innerHTML = `
+        <div class="w-full grid grid-cols-[1fr_auto_1fr] items-center gap-0">
+          <div class="flex flex-col gap-2 py-2 pr-0.5">
+            ${leftPegs.length > 0 ? leftPegs.map((p) => buildPegHTML(p, 'left')).join('') : '<div class="h-10"></div>'}
+          </div>
+
+          <div style="min-height: ${minNeckHeight}px" class="w-14 sm:w-20 h-full bg-gradient-to-b from-[#231b18] via-[#1c1716] to-carbon-900 border-x-2 border-t-2 border-amber-900/40 rounded-t-3xl flex flex-col justify-between items-center pt-4 pb-2 px-1.5 relative shadow-inner">
+            <div class="w-7 h-1 rounded-full bg-amber-800/40 mb-2"></div>
+            <div class="flex-1 w-full flex justify-evenly items-stretch px-0.5">
+              ${stringLinesHTML}
+            </div>
+            <div class="w-full h-2.5 bg-amber-100/90 rounded-sm shadow mt-1"></div>
+          </div>
+
+          <div class="flex flex-col gap-2 py-2 pl-0.5">
+            ${rightPegs.length > 0 ? rightPegs.map((p) => buildPegHTML(p, 'right')).join('') : '<div class="h-10"></div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function updateTargetReadout() {
+      const preset = getActivePreset();
+      const targetStr = preset.strings[selectedStringIndex] || preset.strings[0];
+      if (!targetStr) return;
+      const targetFreq = getFrequency(targetStr.note, targetStr.octave);
+
+      document.getElementById('targetNoteDisplay').textContent = `${targetStr.note}${targetStr.octave}`;
+      document.getElementById('targetStringBadge').textContent = targetStr.pairLabel || `Cuerda ${targetStr.stringNum}`;
+      document.getElementById('targetFreqDisplay').textContent = `${targetFreq.toFixed(2)} Hz`;
+      document.getElementById('refToneNoteText').textContent = `${targetStr.note}${targetStr.octave}`;
+    }
+
+    function changeCalibration(delta) {
+      a4Calibration = Math.min(460, Math.max(415, a4Calibration + delta));
+      document.getElementById('a4Display').textContent = `${a4Calibration} Hz`;
+      document.getElementById('a4DisplayMobile').textContent = `${a4Calibration} Hz`;
+      document.getElementById('builderA4Ref').textContent = a4Calibration;
+      renderHeadstock();
+      updateTargetReadout();
+      renderBuilderPegs();
+      if (isPlayingRef) startReferenceTone();
+    }
+
+    /**
+     * ============================================================================
+     * 5. PRECISION NEEDLE GAUGE (HTML5 CANVAS)
+     * ============================================================================
+     */
+    const canvas = document.getElementById('tunerCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeTunerCanvas() {
+      const wrapper = document.getElementById('canvasWrapper');
+      if (!wrapper) return;
+      const rect = wrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(280, rect.width * dpr);
+      canvas.height = Math.max(150, rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawNeedleGauge(displayedCents, isCurrentlyInTune, currentDetectedFreq !== null);
+    }
+
+    function drawNeedleGauge(cents, inTune, hasSignal) {
+      const wrapper = document.getElementById('canvasWrapper');
+      const w = wrapper.clientWidth || 400;
+      const h = wrapper.clientHeight || 216;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w / 2;
+      const cy = h * 0.86;
+      const radius = Math.min(w * 0.43, h * 0.72);
+
+      const maxAngle = (65 * Math.PI) / 180;
+      const startAngle = -Math.PI / 2 - maxAngle;
+      const endAngle = -Math.PI / 2 + maxAngle;
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, startAngle, endAngle);
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#1c212a';
+      ctx.stroke();
+
+      const sweetAngleSpan = (4 / 50) * maxAngle;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, -Math.PI / 2 - sweetAngleSpan, -Math.PI / 2 + sweetAngleSpan);
+      ctx.lineWidth = 13;
+      ctx.strokeStyle = inTune ? '#10b981' : 'rgba(16, 185, 129, 0.42)';
+      ctx.stroke();
+
+      for (let c = -50; c <= 50; c += 5) {
+        const ratio = c / 50;
+        const angle = -Math.PI / 2 + ratio * maxAngle;
+        const isMajor = c % 10 === 0;
+        const isZero = c === 0;
+
+        const innerR = radius - (isZero ? 22 : isMajor ? 17 : 11);
+        const outerR = radius - 4;
+
+        const x1 = cx + Math.cos(angle) * innerR;
+        const y1 = cy + Math.sin(angle) * innerR;
+        const x2 = cx + Math.cos(angle) * outerR;
+        const y2 = cy + Math.sin(angle) * outerR;
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.lineWidth = isZero ? 3 : isMajor ? 2 : 1.2;
+
+        if (isZero) {
+          ctx.strokeStyle = inTune ? '#34d399' : '#10b981';
+        } else if (Math.abs(c) <= 5) {
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.65)';
+        } else {
+          ctx.strokeStyle = isMajor ? '#6b7280' : '#374151';
+        }
+        ctx.stroke();
+
+        if (c === -50 || c === -20 || c === 0 || c === 20 || c === 50) {
+          const labelR = radius + 16;
+          const lx = cx + Math.cos(angle) * labelR;
+          const ly = cy + Math.sin(angle) * labelR;
+          ctx.font = '600 11px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = c === 0 ? (inTune ? '#34d399' : '#9ca3af') : '#6b7280';
+          ctx.fillText(c > 0 ? `+${c}` : `${c}`, lx, ly);
+        }
+      }
+
+      ctx.font = '600 14px "Inter", sans-serif';
+      ctx.fillStyle = hasSignal && cents < -4 ? '#f59e0b' : '#4b5563';
+      ctx.fillText('♭ Grave', cx - radius * 0.72, cy - radius * 0.25);
+
+      ctx.fillStyle = hasSignal && cents > 4 ? '#f43f5e' : '#4b5563';
+      ctx.fillText('Agudo ♯', cx + radius * 0.72, cy - radius * 0.25);
+
+      const topY = cy - radius - 8;
+      ctx.beginPath();
+      ctx.moveTo(cx, topY + 7);
+      ctx.lineTo(cx - 6, topY - 3);
+      ctx.lineTo(cx + 6, topY - 3);
+      ctx.closePath();
+      ctx.fillStyle = inTune ? '#10b981' : '#374151';
+      ctx.fill();
+
+      const clampedCents = Math.max(-50, Math.min(50, cents));
+      const needleAngle = -Math.PI / 2 + (clampedCents / 50) * maxAngle;
+      const needleLen = radius - 6;
+
+      let needleColor = '#6b7280';
+      if (hasSignal) {
+        if (inTune) {
+          needleColor = '#10b981';
+        } else if (Math.abs(clampedCents) <= 15) {
+          needleColor = '#f59e0b';
+        } else {
+          needleColor = '#f43f5e';
+        }
+      }
+
+      ctx.save();
+      if (inTune) {
+        ctx.shadowColor = 'rgba(16, 185, 129, 0.85)';
+        ctx.shadowBlur = 16;
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(needleAngle) * needleLen, cy + Math.sin(needleAngle) * needleLen);
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = needleColor;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+      ctx.fillStyle = '#161a21';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = needleColor;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = inTune ? '#34d399' : '#9ca3af';
+      ctx.fill();
+    }
+
+    /**
+     * ============================================================================
+     * 6. WEB AUDIO API: AUTO-START MICROPHONE & YIN PITCH DETECTION
+     * ============================================================================
+     */
+    async function initMicrophoneAutomatically() {
+      if (isListening && audioCtx && audioCtx.state === 'running') return;
+
+      if (audioCtx && audioCtx.state === 'suspended') {
+        try {
+          await audioCtx.resume();
+          if (audioCtx.state === 'running' && isListening) {
+            setMicStatusUI('listening');
+            return;
+          }
+        } catch (e) {}
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setMicStatusUI('unsupported');
+        return;
+      }
+
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+          },
+        });
+
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+
+        const source = audioCtx.createMediaStreamSource(micStream);
+        analyserNode = audioCtx.createAnalyser();
+        analyserNode.fftSize = 4096;
+        source.connect(analyserNode);
+
+        isListening = true;
+        micPermissionBlocked = false;
+        setMicStatusUI('listening');
+
+        if (!rafId) {
+          processAudioLoop();
+        }
+      } catch (err) {
+        console.warn('Micrófono pendiente de interacción o bloqueado:', err.name);
+        micPermissionBlocked = true;
+        setMicStatusUI('blocked');
+        if (!rafId) {
+          processAudioLoop();
+        }
+      }
+    }
+
+    async function forceStartMicrophone() {
+      if (isSimulating) {
+        toggleSimulatorPanel(false);
+      }
+      await initMicrophoneAutomatically();
+      if (isListening) {
+        showToast('Micrófono activado y escuchando.', 'success');
+      } else {
+        showToast('Permite el acceso al micrófono en la barra de tu navegador o usa el Simulador.', 'info');
+      }
+    }
+
+    function setMicStatusUI(state) {
+      const retryBtn = document.getElementById('retryMicBtn');
+      const led = document.getElementById('micIndicatorLed');
+      const stateLabel = document.getElementById('micStateLabel');
+      const statusBadge = document.getElementById('tuningStatusBadge');
+      const statusText = document.getElementById('statusBadgeText');
+      const liveDot = document.getElementById('micLiveDot');
+
+      if (state === 'listening') {
+        retryBtn.classList.add('hidden');
+        led.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        stateLabel.textContent = 'MIC ACTIVO';
+        stateLabel.className = 'text-[11px] font-mono text-emerald-400 font-semibold truncate';
+        if (!isCurrentlyInTune) {
+          statusBadge.className = 'px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-carbon-800 text-gray-200 border border-carbon-700 transition-all duration-200 flex items-center gap-2';
+          liveDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+          statusText.textContent = 'Micrófono escuchando';
+        }
+      } else if (state === 'blocked') {
+        retryBtn.classList.remove('hidden');
+        led.className = 'w-2 h-2 rounded-full bg-amber-400';
+        stateLabel.textContent = 'SIN PERMISO';
+        stateLabel.className = 'text-[11px] font-mono text-amber-400 truncate';
+        statusBadge.className = 'px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40 transition-all duration-200 flex items-center gap-2';
+        liveDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        statusText.textContent = 'Toca para activar mic';
+      } else {
+        retryBtn.classList.add('hidden');
+        led.className = 'w-2 h-2 rounded-full bg-sky-400 animate-ping';
+        stateLabel.textContent = 'SIMULADOR';
+        stateLabel.className = 'text-[11px] font-mono text-sky-400 font-semibold truncate';
+      }
+    }
+
+    function handleFirstUserGesture() {
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      if (!isListening && !isSimulating) {
+        initMicrophoneAutomatically();
+      }
+    }
+
+    ['pointerdown', 'touchstart', 'keydown'].forEach((evtName) => {
+      window.addEventListener(evtName, handleFirstUserGesture, { passive: true });
+    });
+
+    function toggleSimulatorPanel(forceState = null) {
+      isSimulating = forceState !== null ? forceState : !isSimulating;
+      const drawer = document.getElementById('simulatorDrawer');
+      const simBtn = document.getElementById('simToggleBtn');
+
+      if (isSimulating) {
+        drawer.classList.remove('hidden');
+        simBtn.className = 'py-2.5 px-3.5 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-all bg-sky-500/20 text-sky-300 border border-sky-500/50 cursor-pointer';
+        setMicStatusUI('simulator');
+        if (!rafId) processAudioLoop();
+      } else {
+        drawer.classList.add('hidden');
+        simBtn.className = 'py-2.5 px-3.5 rounded-xl font-medium text-xs flex items-center justify-center gap-1.5 transition-all bg-carbon-950 hover:bg-carbon-800 text-gray-300 border border-carbon-800 cursor-pointer';
+        setMicStatusUI(isListening ? 'listening' : 'blocked');
+      }
+    }
+
+    function updateSimulatedCents(val) {
+      simulatedCentsOffset = parseFloat(val) || 0;
+    }
+
+    function setSimulatedCents(val) {
+      simulatedCentsOffset = val;
+      const slider = document.getElementById('simCentsSlider');
+      if (slider) slider.value = val;
+    }
+
+    function detectPitchYIN(buffer, sampleRate) {
+      let rms = 0;
+      for (let i = 0; i < buffer.length; i++) {
+        rms += buffer[i] * buffer[i];
+      }
+      rms = Math.sqrt(rms / buffer.length);
+      if (rms < 0.004) return { freq: null, rms };
+
+      const halfSize = Math.floor(buffer.length / 2);
+      const yinBuffer = new Float32Array(halfSize);
+
+      for (let tau = 0; tau < halfSize; tau++) {
+        let sum = 0;
+        for (let i = 0; i < halfSize; i++) {
+          const delta = buffer[i] - buffer[i + tau];
+          sum += delta * delta;
+        }
+        yinBuffer[tau] = sum;
+      }
+
+      yinBuffer[0] = 1;
+      let runningSum = 0;
+      for (let tau = 1; tau < halfSize; tau++) {
+        runningSum += yinBuffer[tau];
+        yinBuffer[tau] *= tau / runningSum;
+      }
+
+      const threshold = 0.16;
+      let tauEstimate = -1;
+      const minTau = Math.max(2, Math.floor(sampleRate / 1350));
+      const maxTau = Math.min(halfSize - 1, Math.floor(sampleRate / 50));
+
+      for (let tau = minTau; tau < maxTau; tau++) {
+        if (yinBuffer[tau] < threshold) {
+          while (tau + 1 < maxTau && yinBuffer[tau + 1] < yinBuffer[tau]) {
+            tau++;
+          }
+          tauEstimate = tau;
+          break;
+        }
+      }
+
+      if (tauEstimate === -1) return { freq: null, rms };
+
+      let betterTau = tauEstimate;
+      if (tauEstimate > 0 && tauEstimate < halfSize - 1) {
+        const s0 = yinBuffer[tauEstimate - 1];
+        const s1 = yinBuffer[tauEstimate];
+        const s2 = yinBuffer[tauEstimate + 1];
+        const denom = 2 * (2 * s1 - s2 - s0);
+        if (denom !== 0) {
+          betterTau = tauEstimate + (s2 - s0) / denom;
+        }
+      }
+
+      const freq = sampleRate / betterTau;
+      return { freq, rms };
+    }
+
+    function processAudioLoop() {
+      let freq = null;
+      let rms = 0;
+
+      const preset = getActivePreset();
+      const currentTargetStr = preset.strings[selectedStringIndex] || preset.strings[0];
+      const currentTargetFreq = currentTargetStr ? getFrequency(currentTargetStr.note, currentTargetStr.octave) : 440;
+
+      if (isSimulating) {
+        freq = currentTargetFreq * Math.pow(2, simulatedCentsOffset / 1200);
+        rms = 0.14;
+      } else if (isListening && analyserNode && audioCtx) {
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const buffer = new Float32Array(analyserNode.fftSize);
+        analyserNode.getFloatTimeDomainData(buffer);
+        const result = detectPitchYIN(buffer, audioCtx.sampleRate);
+        freq = result.freq;
+        rms = result.rms;
+      }
+
+      const volPercent = Math.min(100, Math.round(rms * 550));
+      document.getElementById('volumeBar').style.width = `${volPercent}%`;
+
+      if (freq && freq >= 50 && freq <= 1350 && !isPlayingRef && currentTargetStr) {
+        currentDetectedFreq = freq;
+        const detectedInfo = frequencyToNoteData(freq);
+        document.getElementById('detectedNoteSmall').textContent = detectedInfo.label;
+        document.getElementById('detectedFreqDisplay').textContent = `${freq.toFixed(2)} Hz`;
+
+        if (selectionMode === 'auto' && !isSimulating) {
+          let bestIdx = 0;
+          let minAbsCents = Infinity;
+          preset.strings.forEach((s, idx) => {
+            const sFreq = getFrequency(s.note, s.octave);
+            const diff = Math.abs(getCentsDifference(freq, sFreq));
+            if (diff < minAbsCents) {
+              minAbsCents = diff;
+              bestIdx = idx;
+            }
+          });
+          if (bestIdx !== selectedStringIndex) {
+            selectedStringIndex = bestIdx;
+            renderHeadstock();
+            updateTargetReadout();
+          }
+        }
+
+        const targetStr = preset.strings[selectedStringIndex] || preset.strings[0];
+        const targetFreq = getFrequency(targetStr.note, targetStr.octave);
+        const centsDiff = getCentsDifference(freq, targetFreq);
+        targetNeedleCents = Math.max(-50, Math.min(50, centsDiff));
+
+        const roundedCents = Math.round(centsDiff);
+        const centsEl = document.getElementById('centsDisplay');
+        centsEl.textContent = `${roundedCents > 0 ? '+' : ''}${roundedCents} cents`;
+
+        const inTuneNow = Math.abs(centsDiff) <= 4.0;
+        const gaugeCard = document.getElementById('gaugeCard');
+        const targetNoteEl = document.getElementById('targetNoteDisplay');
+        const statusBadge = document.getElementById('tuningStatusBadge');
+        const statusText = document.getElementById('statusBadgeText');
+        const liveDot = document.getElementById('micLiveDot');
+        const actionHint = document.getElementById('tuningActionHint');
+
+        if (inTuneNow) {
+          inTuneFrames++;
+          isCurrentlyInTune = true;
+
+          gaugeCard.classList.add('tuned-panel-glow');
+          targetNoteEl.className = 'font-mono text-4xl sm:text-5xl font-bold tracking-tight text-emerald-400 transition-colors duration-150';
+          centsEl.className = 'font-mono text-sm sm:text-base font-bold text-emerald-400 mt-0.5 block';
+          statusBadge.className = 'px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-emerald-500 text-carbon-950 shadow-md shadow-emerald-500/35 transition-all duration-150 flex items-center gap-1.5';
+          liveDot.className = 'w-2 h-2 rounded-full bg-carbon-950';
+          statusText.textContent = '✓ ¡AFINADO!';
+          actionHint.textContent = 'Tono exacto — deja de girar la clavija';
+          actionHint.className = 'text-xs text-emerald-400 mt-2 font-semibold h-4';
+
+          if (inTuneFrames === 20 && !tunedStringsSet.has(selectedStringIndex)) {
+            tunedStringsSet.add(selectedStringIndex);
+            renderHeadstock();
+            playSuccessPing();
+          }
+        } else {
+          inTuneFrames = 0;
+          isCurrentlyInTune = false;
+
+          gaugeCard.classList.remove('tuned-panel-glow');
+          targetNoteEl.className = 'font-mono text-4xl sm:text-5xl font-bold tracking-tight text-white transition-colors duration-150';
+
+          if (centsDiff < -4.0) {
+            centsEl.className = 'font-mono text-sm sm:text-base font-bold text-amber-400 mt-0.5 block';
+            statusBadge.className = 'px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40 flex items-center gap-1.5';
+            liveDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+            statusText.textContent = 'Bajo (Grave)';
+            actionHint.textContent = '↑ Apretar clavija / Subir tono';
+            actionHint.className = 'text-xs text-amber-300 mt-2 font-medium h-4';
+          } else {
+            centsEl.className = 'font-mono text-sm sm:text-base font-bold text-rose-400 mt-0.5 block';
+            statusBadge.className = 'px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/40 flex items-center gap-1.5';
+            liveDot.className = 'w-2 h-2 rounded-full bg-rose-400';
+            statusText.textContent = 'Alto (Agudo)';
+            actionHint.textContent = '↓ Aflojar clavija / Bajar tono';
+            actionHint.className = 'text-xs text-rose-300 mt-2 font-medium h-4';
+          }
+        }
+      } else {
+        currentDetectedFreq = null;
+        inTuneFrames = 0;
+        isCurrentlyInTune = false;
+        targetNeedleCents = 0;
+
+        document.getElementById('gaugeCard').classList.remove('tuned-panel-glow');
+        document.getElementById('targetNoteDisplay').className = 'font-mono text-4xl sm:text-5xl font-bold tracking-tight text-white transition-colors duration-200';
+        const statusBadge = document.getElementById('tuningStatusBadge');
+        const statusText = document.getElementById('statusBadgeText');
+        const liveDot = document.getElementById('micLiveDot');
+
+        if (isListening) {
+          statusBadge.className = 'px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-carbon-800 text-gray-200 border border-carbon-700 flex items-center gap-2';
+          liveDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+          statusText.textContent = 'Micrófono escuchando';
+          document.getElementById('tuningActionHint').textContent = 'Toca una cuerda con claridad';
+        }
+        document.getElementById('tuningActionHint').className = 'text-xs text-gray-400 mt-2 font-medium h-4';
+      }
+
+      displayedCents += (targetNeedleCents - displayedCents) * 0.25;
+      drawNeedleGauge(displayedCents, isCurrentlyInTune, currentDetectedFreq !== null);
+
+      rafId = requestAnimationFrame(processAudioLoop);
+    }
+
+    /**
+     * ============================================================================
+     * 7. REFERENCE TONE GENERATOR & PLUCK SYNTHESIS (WEB AUDIO)
+     * ============================================================================
+     */
+    function ensureToneContext() {
+      if (!toneCtx || toneCtx.state === 'closed') {
+        toneCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (toneCtx.state === 'suspended') {
+        toneCtx.resume();
+      }
+    }
+
+    function toggleReferenceTone() {
+      if (isPlayingRef) {
+        stopReferenceTone();
+      } else {
+        startReferenceTone();
+      }
+    }
+
+    function startReferenceTone() {
+      stopReferenceTone();
+      ensureToneContext();
+
+      const preset = getActivePreset();
+      const targetStr = preset.strings[selectedStringIndex] || preset.strings[0];
+      if (!targetStr) return;
+      const freq = getFrequency(targetStr.note, targetStr.octave);
+
+      const osc1 = toneCtx.createOscillator();
+      const osc2 = toneCtx.createOscillator();
+      const gain1 = toneCtx.createGain();
+      const gain2 = toneCtx.createGain();
+      const masterGain = toneCtx.createGain();
+
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, toneCtx.currentTime);
+
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq, toneCtx.currentTime);
+
+      gain1.gain.setValueAtTime(0.22, toneCtx.currentTime);
+      gain2.gain.setValueAtTime(0.07, toneCtx.currentTime);
+
+      masterGain.gain.setValueAtTime(0.001, toneCtx.currentTime);
+      masterGain.gain.exponentialRampToValueAtTime(1.0, toneCtx.currentTime + 0.08);
+
+      osc1.connect(gain1);
+      osc2.connect(gain2);
+      gain1.connect(masterGain);
+      gain2.connect(masterGain);
+      masterGain.connect(toneCtx.destination);
+
+      osc1.start();
+      osc2.start();
+
+      refOscillator = { osc1, osc2 };
+      refGain = masterGain;
+      isPlayingRef = true;
+
+      const btn = document.getElementById('refToneBtn');
+      btn.className = 'flex-1 min-w-[170px] py-2.5 px-4 rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all bg-sky-500/20 text-sky-300 border border-sky-500/50 cursor-pointer';
+      document.getElementById('refToneLabel').innerHTML = `Detener Tono (<span id="refToneNoteText">${targetStr.note}${targetStr.octave}</span>)`;
+    }
+
+    function stopReferenceTone() {
+      if (refOscillator && refGain && toneCtx) {
+        try {
+          refGain.gain.setTargetAtTime(0.0001, toneCtx.currentTime, 0.03);
+          const oldOsc = refOscillator;
+          setTimeout(() => {
+            try {
+              oldOsc.osc1.stop();
+              oldOsc.osc2.stop();
+            } catch (e) {}
+          }, 120);
+        } catch (e) {}
+      }
+      refOscillator = null;
+      refGain = null;
+      isPlayingRef = false;
+
+      const preset = getActivePreset();
+      const targetStr = preset.strings[selectedStringIndex] || preset.strings[0];
+      const labelNote = targetStr ? `${targetStr.note}${targetStr.octave}` : 'E2';
+      const btn = document.getElementById('refToneBtn');
+      btn.className = 'flex-1 min-w-[170px] py-2.5 px-4 rounded-xl font-medium text-xs sm:text-sm flex items-center justify-center gap-2 transition-all bg-carbon-800 hover:bg-carbon-700 text-gray-100 border border-carbon-700 cursor-pointer';
+      document.getElementById('refToneLabel').innerHTML = `Escuchar Tono (<span id="refToneNoteText">${labelNote}</span>)`;
+    }
+
+    function playPluckSound(freq) {
+      if (isListening) return;
+      ensureToneContext();
+      const now = toneCtx.currentTime;
+      const osc = toneCtx.createOscillator();
+      const gain = toneCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.22, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.1);
+
+      osc.connect(gain);
+      gain.connect(toneCtx.destination);
+      osc.start(now);
+      osc.stop(now + 1.15);
+    }
+
+    function playSuccessPing() {
+      const nowMs = Date.now();
+      if (nowMs - lastChimeTime < 1500) return;
+      lastChimeTime = nowMs;
+
+      ensureToneContext();
+      const now = toneCtx.currentTime;
+      const osc = toneCtx.createOscillator();
+      const gain = toneCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(1318.5, now + 0.09);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.08, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+
+      osc.connect(gain);
+      gain.connect(toneCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    }
+
+    function playArpeggioPreview() {
+      if (isListening) {
+        showToast('Detén el micrófono primero para escuchar el arpegio.', 'info');
+        return;
+      }
+      const strings = getActivePreset().strings;
+      strings.forEach((s, idx) => {
+        setTimeout(() => {
+          selectedStringIndex = idx;
+          renderHeadstock();
+          updateTargetReadout();
+          playPluckSound(getFrequency(s.note, s.octave));
+        }, idx * 340);
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 8. CUSTOM HEADSTOCK BUILDER (INDEPENDENT LEFT & RIGHT PEGS) & JSON BACKUP
+     * ============================================================================
+     */
+    let leftBuilderPegs = [
+      { note: 'E', octave: 2 },
+      { note: 'A', octave: 2 },
+      { note: 'D', octave: 3 },
+    ];
+
+    let rightBuilderPegs = [
+      { note: 'G', octave: 3 },
+      { note: 'B', octave: 3 },
+      { note: 'E', octave: 4 },
+    ];
+
+    const DEFAULT_LEFT_NOTES = [
+      { note: 'E', octave: 2 },
+      { note: 'A', octave: 2 },
+      { note: 'D', octave: 3 },
+      { note: 'G', octave: 3 },
+      { note: 'C', octave: 4 },
+      { note: 'F', octave: 3 },
+      { note: 'B', octave: 2 },
+      { note: 'E', octave: 3 },
+      { note: 'A', octave: 3 },
+      { note: 'D', octave: 4 },
+    ];
+
+    const DEFAULT_RIGHT_NOTES = [
+      { note: 'G', octave: 3 },
+      { note: 'B', octave: 3 },
+      { note: 'E', octave: 4 },
+      { note: 'A', octave: 4 },
+      { note: 'D', octave: 4 },
+      { note: 'G', octave: 4 },
+      { note: 'C', octave: 4 },
+      { note: 'F', octave: 4 },
+      { note: 'B', octave: 3 },
+      { note: 'E', octave: 3 },
+    ];
+
+    function clampPegSideCount(val) {
+      const parsed = parseInt(val, 10);
+      if (Number.isNaN(parsed)) return 0;
+      return Math.min(10, Math.max(0, parsed));
+    }
+
+    function readPendingSideCounts() {
+      const leftEl = document.getElementById('leftPegCountInput');
+      const rightEl = document.getElementById('rightPegCountInput');
+      const left = clampPegSideCount(leftEl ? leftEl.value : leftBuilderPegs.length);
+      const right = clampPegSideCount(rightEl ? rightEl.value : rightBuilderPegs.length);
+      return { left, right };
+    }
+
+    function updatePendingPegSummary(markUnconfirmed = false) {
+      const { left, right } = readPendingSideCounts();
+      const total = left + right;
+      const summaryEl = document.getElementById('pendingPegSummary');
+      if (summaryEl) {
+        summaryEl.textContent = `${left} Izq · ${right} Der (${total} ${total === 1 ? 'clavija' : 'clavijas'})`;
+      }
+      if (markUnconfirmed) {
+        const statusEl = document.getElementById('confirmedPegStatus');
+        if (statusEl) {
+          statusEl.textContent = 'Pendiente de aceptar para actualizar las clavijas';
+          statusEl.className = 'text-[11px] font-mono text-amber-400';
+        }
+      }
+    }
+
+    function stepSidePegs(side, delta) {
+      const inputEl = document.getElementById(side === 'left' ? 'leftPegCountInput' : 'rightPegCountInput');
+      if (!inputEl) return;
+      const current = clampPegSideCount(inputEl.value);
+      const next = clampPegSideCount(current + delta);
+      inputEl.value = String(next);
+      updatePendingPegSummary(true);
+    }
+
+    function resizePegArray(existingArray, targetCount, fallbackPalette) {
+      const safeCount = clampPegSideCount(targetCount);
+      const nextArray = [];
+      for (let i = 0; i < safeCount; i++) {
+        if (existingArray[i]) {
+          nextArray.push({
+            note: NOTE_NAMES.includes(existingArray[i].note) ? existingArray[i].note : 'C',
+            octave: OCTAVES.includes(Number(existingArray[i].octave)) ? Number(existingArray[i].octave) : 3,
+          });
+        } else {
+          const fb = fallbackPalette[i % fallbackPalette.length] || { note: 'C', octave: 3 };
+          nextArray.push({ note: fb.note, octave: fb.octave });
+        }
+      }
+      return nextArray;
+    }
+
+    function confirmPegCountsAccept() {
+      const leftEl = document.getElementById('leftPegCountInput');
+      const rightEl = document.getElementById('rightPegCountInput');
+      const leftCount = clampPegSideCount(leftEl ? leftEl.value : 0);
+      const rightCount = clampPegSideCount(rightEl ? rightEl.value : 0);
+
+      if (leftEl) leftEl.value = String(leftCount);
+      if (rightEl) rightEl.value = String(rightCount);
+
+      if (leftCount + rightCount === 0) {
+        showToast('Selecciona al menos 1 clavija entre el lado izquierdo y el lado derecho.', 'error');
+        return;
+      }
+
+      leftBuilderPegs = resizePegArray(leftBuilderPegs, leftCount, DEFAULT_LEFT_NOTES);
+      rightBuilderPegs = resizePegArray(rightBuilderPegs, rightCount, DEFAULT_RIGHT_NOTES);
+
+      const total = leftBuilderPegs.length + rightBuilderPegs.length;
+      const totalBadge = document.getElementById('builderTotalPegsBadge');
+      if (totalBadge) totalBadge.textContent = String(total);
+
+      const statusEl = document.getElementById('confirmedPegStatus');
+      if (statusEl) {
+        statusEl.textContent = `✓ Confirmado: ${leftBuilderPegs.length} Izq · ${rightBuilderPegs.length} Der (${total} clavijas)`;
+        statusEl.className = 'text-[11px] font-mono text-emerald-400';
+      }
+
+      updatePendingPegSummary(false);
+      renderBuilderPegs();
+      renderBuilderPreview();
+      showToast(`Clavijas confirmadas: ${leftBuilderPegs.length} izquierda y ${rightBuilderPegs.length} derecha.`, 'success');
+    }
+
+    function setSidePegCounts(leftCount, rightCount) {
+      const safeLeft = clampPegSideCount(leftCount);
+      const safeRight = clampPegSideCount(rightCount);
+      const leftEl = document.getElementById('leftPegCountInput');
+      const rightEl = document.getElementById('rightPegCountInput');
+      if (leftEl) leftEl.value = String(safeLeft);
+      if (rightEl) rightEl.value = String(safeRight);
+
+      leftBuilderPegs = resizePegArray(leftBuilderPegs, safeLeft, DEFAULT_LEFT_NOTES);
+      rightBuilderPegs = resizePegArray(rightBuilderPegs, safeRight, DEFAULT_RIGHT_NOTES);
+
+      const total = leftBuilderPegs.length + rightBuilderPegs.length;
+      const totalBadge = document.getElementById('builderTotalPegsBadge');
+      if (totalBadge) totalBadge.textContent = String(total);
+
+      const statusEl = document.getElementById('confirmedPegStatus');
+      if (statusEl) {
+        statusEl.textContent = `✓ Confirmado: ${leftBuilderPegs.length} Izq · ${rightBuilderPegs.length} Der (${total} clavijas)`;
+        statusEl.className = 'text-[11px] font-mono text-emerald-400';
+      }
+
+      updatePendingPegSummary(false);
+      renderBuilderPegs();
+      renderBuilderPreview();
+    }
+
+    function bindBuilderEventsOnce() {
+      const leftMinus = document.getElementById('leftMinusBtn');
+      const leftPlus = document.getElementById('leftPlusBtn');
+      const rightMinus = document.getElementById('rightMinusBtn');
+      const rightPlus = document.getElementById('rightPlusBtn');
+      const leftInput = document.getElementById('leftPegCountInput');
+      const rightInput = document.getElementById('rightPegCountInput');
+      const acceptBtn = document.getElementById('acceptPegCountsBtn');
+      const saveAndUseBtn = document.getElementById('saveAndUseTuningBtn');
+      const saveOnlyBtn = document.getElementById('saveOnlyTuningBtn');
+
+      if (leftMinus && !leftMinus.dataset.bound) {
+        leftMinus.dataset.bound = '1';
+        leftMinus.addEventListener('click', (e) => {
+          e.preventDefault();
+          stepSidePegs('left', -1);
+        });
+      }
+      if (leftPlus && !leftPlus.dataset.bound) {
+        leftPlus.dataset.bound = '1';
+        leftPlus.addEventListener('click', (e) => {
+          e.preventDefault();
+          stepSidePegs('left', 1);
+        });
+      }
+      if (rightMinus && !rightMinus.dataset.bound) {
+        rightMinus.dataset.bound = '1';
+        rightMinus.addEventListener('click', (e) => {
+          e.preventDefault();
+          stepSidePegs('right', -1);
+        });
+      }
+      if (rightPlus && !rightPlus.dataset.bound) {
+        rightPlus.dataset.bound = '1';
+        rightPlus.addEventListener('click', (e) => {
+          e.preventDefault();
+          stepSidePegs('right', 1);
+        });
+      }
+      if (leftInput && !leftInput.dataset.bound) {
+        leftInput.dataset.bound = '1';
+        leftInput.addEventListener('input', () => updatePendingPegSummary(true));
+        leftInput.addEventListener('change', () => {
+          leftInput.value = String(clampPegSideCount(leftInput.value));
+          updatePendingPegSummary(true);
+        });
+      }
+      if (rightInput && !rightInput.dataset.bound) {
+        rightInput.dataset.bound = '1';
+        rightInput.addEventListener('input', () => updatePendingPegSummary(true));
+        rightInput.addEventListener('change', () => {
+          rightInput.value = String(clampPegSideCount(rightInput.value));
+          updatePendingPegSummary(true);
+        });
+      }
+      if (acceptBtn && !acceptBtn.dataset.bound) {
+        acceptBtn.dataset.bound = '1';
+        acceptBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          confirmPegCountsAccept();
+        });
+      }
+      if (saveAndUseBtn && !saveAndUseBtn.dataset.bound) {
+        saveAndUseBtn.dataset.bound = '1';
+        saveAndUseBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          saveCustomTuning(true);
+        });
+      }
+      if (saveOnlyBtn && !saveOnlyBtn.dataset.bound) {
+        saveOnlyBtn.dataset.bound = '1';
+        saveOnlyBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          saveCustomTuning(false);
+        });
+      }
+    }
+
+    function switchView(viewName) {
+      const tunerView = document.getElementById('viewTuner');
+      const builderView = document.getElementById('viewBuilder');
+      const tunerBtn = document.getElementById('tabTunerBtn');
+      const builderBtn = document.getElementById('tabBuilderBtn');
+
+      if (viewName === 'tuner') {
+        tunerView.style.display = 'block';
+        builderView.style.display = 'none';
+        tunerView.classList.remove('hidden');
+        builderView.classList.add('hidden');
+        tunerBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-carbon-800 text-white shadow-sm cursor-pointer';
+        builderBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-gray-400 hover:text-gray-200 flex items-center gap-1.5 cursor-pointer';
+        renderInstrumentPills();
+        renderPresetDropdown();
+        renderHeadstock();
+        updateTargetReadout();
+        requestAnimationFrame(() => resizeTunerCanvas());
+      } else {
+        if (isPlayingRef) stopReferenceTone();
+        tunerView.style.display = 'none';
+        builderView.style.display = 'block';
+        tunerView.classList.add('hidden');
+        builderView.classList.remove('hidden');
+        builderBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-carbon-800 text-white shadow-sm flex items-center gap-1.5 cursor-pointer';
+        tunerBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-gray-400 hover:text-gray-200 cursor-pointer';
+        bindBuilderEventsOnce();
+        document.getElementById('leftPegCountInput').value = String(leftBuilderPegs.length);
+        document.getElementById('rightPegCountInput').value = String(rightBuilderPegs.length);
+        document.getElementById('builderTotalPegsBadge').textContent = String(leftBuilderPegs.length + rightBuilderPegs.length);
+        updatePendingPegSummary(false);
+        renderBuilderPegs();
+        renderBuilderPreview();
+        renderSavedCustomList();
+      }
+    }
+
+    function updateSidePegPitch(side, index, field, value) {
+      const targetArray = side === 'left' ? leftBuilderPegs : rightBuilderPegs;
+      if (!targetArray[index]) return;
+      if (field === 'note') {
+        targetArray[index].note = value;
+      } else if (field === 'octave') {
+        targetArray[index].octave = parseInt(value, 10);
+      }
+      renderBuilderPegs();
+      renderBuilderPreview();
+    }
+
+    function renderBuilderPreview() {
+      const combinedStrings = getCombinedBuilderStrings();
+      renderHeadstock(
+        'builderPreviewBox',
+        {
+          leftCount: leftBuilderPegs.length,
+          rightCount: rightBuilderPegs.length,
+          strings: combinedStrings,
+        },
+        false
+      );
+    }
+
+    function saveCustomTuning(activateImmediately) {
+      const nameInput = document.getElementById('customNameInput');
+      const name = nameInput.value.trim();
+      if (!name) {
+        showToast('Escribe un nombre para tu clavijero o afinación.', 'error');
+        nameInput.focus();
+        return;
+      }
+
+      const combinedStrings = getCombinedBuilderStrings();
+      if (combinedStrings.length === 0) {
+        showToast('Agrega al menos 1 clavija y pulsa Aceptar clavijas antes de guardar.', 'error');
+        return;
+      }
+
+      const editingId = document.getElementById('editingCustomId').value;
+
+      const tuningObj = {
+        id: editingId || `custom-${Date.now()}`,
+        name,
+        leftCount: leftBuilderPegs.length,
+        rightCount: rightBuilderPegs.length,
+        strings: combinedStrings.map((s) => ({ ...s })),
+        updatedAt: new Date().toISOString(),
+      };
+
+      if (editingId) {
+        const idx = customTunings.findIndex((t) => t.id === editingId);
+        if (idx !== -1) {
+          customTunings[idx] = tuningObj;
+        } else {
+          customTunings.unshift(tuningObj);
+        }
+        showToast(`Afinación "${name}" actualizada.`, 'success');
+      } else {
+        customTunings.unshift(tuningObj);
+        showToast(`Afinación "${name}" guardada correctamente.`, 'success');
+      }
+
+      persistCustomTunings();
+      renderSavedCustomList();
+      renderInstrumentPills();
+
+      activeInstrumentId = tuningObj.id;
+      activePresetId = `${tuningObj.id}__default`;
+      selectedStringIndex = 0;
+      tunedStringsSet.clear();
+      renderPresetDropdown();
+      renderHeadstock();
+      updateTargetReadout();
+      resetBuilderForm();
+
+      if (activateImmediately) {
+        switchView('tuner');
+      }
+    }
+
+    function resetBuilderForm() {
+      pendingDeleteId = null;
+      document.getElementById('editingCustomId').value = '';
+      document.getElementById('customNameInput').value = '';
+      document.getElementById('builderFormTitle').textContent = 'Crear Clavijero y Afinación';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+      leftBuilderPegs = [
+        { note: 'E', octave: 2 },
+        { note: 'A', octave: 2 },
+        { note: 'D', octave: 3 },
+      ];
+      rightBuilderPegs = [
+        { note: 'G', octave: 3 },
+        { note: 'B', octave: 3 },
+        { note: 'E', octave: 4 },
+      ];
+      document.getElementById('leftPegCountInput').value = String(leftBuilderPegs.length);
+      document.getElementById('rightPegCountInput').value = String(rightBuilderPegs.length);
+      document.getElementById('builderTotalPegsBadge').textContent = String(leftBuilderPegs.length + rightBuilderPegs.length);
+      updatePendingPegSummary(false);
+      renderBuilderPegs();
+      renderBuilderPreview();
+    }
+
+    function editCustomTuning(id) {
+      const item = customTunings.find((t) => t.id === id);
+      if (!item) return;
+
+      pendingDeleteId = null;
+      document.getElementById('editingCustomId').value = item.id;
+      document.getElementById('customNameInput').value = item.name;
+      document.getElementById('builderFormTitle').textContent = `Editando: ${item.name}`;
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+
+      const lPegs = item.strings.filter((s) => s.side === 'left');
+      const rPegs = item.strings.filter((s) => s.side === 'right');
+
+      if (lPegs.length > 0 || rPegs.length > 0) {
+        leftBuilderPegs = lPegs.map((s) => ({ note: s.note, octave: s.octave }));
+        rightBuilderPegs = rPegs.map((s) => ({ note: s.note, octave: s.octave }));
+      } else {
+        const splitAt = typeof item.leftCount === 'number' ? item.leftCount : Math.ceil(item.strings.length / 2);
+        leftBuilderPegs = item.strings.slice(0, splitAt).map((s) => ({ note: s.note, octave: s.octave }));
+        rightBuilderPegs = item.strings.slice(splitAt).map((s) => ({ note: s.note, octave: s.octave }));
+      }
+
+      document.getElementById('leftPegCountInput').value = String(leftBuilderPegs.length);
+      document.getElementById('rightPegCountInput').value = String(rightBuilderPegs.length);
+      document.getElementById('builderTotalPegsBadge').textContent = String(leftBuilderPegs.length + rightBuilderPegs.length);
+      updatePendingPegSummary(false);
+      renderBuilderPegs();
+      renderBuilderPreview();
+      renderSavedCustomList();
+      showToast(`Cargada "${item.name}" en el editor.`, 'info');
+    }
+
+    function applyHeadstockTemplate(leftCount, rightCount, suggestedName) {
+      const nameInput = document.getElementById('customNameInput');
+      if (!nameInput.value.trim()) {
+        nameInput.value = suggestedName;
+      }
+
+      if (leftCount === 5 && rightCount === 5) {
+        leftBuilderPegs = [
+          { note: 'G', octave: 4 },
+          { note: 'G', octave: 4 },
+          { note: 'C', octave: 4 },
+          { note: 'C', octave: 4 },
+          { note: 'E', octave: 4 },
+        ];
+        rightBuilderPegs = [
+          { note: 'E', octave: 4 },
+          { note: 'A', octave: 4 },
+          { note: 'A', octave: 4 },
+          { note: 'E', octave: 4 },
+          { note: 'E', octave: 4 },
+        ];
+      } else if (leftCount === 6 && rightCount === 6) {
+        leftBuilderPegs = [
+          { note: 'E', octave: 3 },
+          { note: 'E', octave: 2 },
+          { note: 'A', octave: 3 },
+          { note: 'A', octave: 2 },
+          { note: 'D', octave: 4 },
+          { note: 'D', octave: 3 },
+        ];
+        rightBuilderPegs = [
+          { note: 'G', octave: 4 },
+          { note: 'G', octave: 3 },
+          { note: 'B', octave: 3 },
+          { note: 'B', octave: 3 },
+          { note: 'E', octave: 4 },
+          { note: 'E', octave: 4 },
+        ];
+      } else {
+        setSidePegCounts(leftCount, rightCount);
+        return;
+      }
+
+      document.getElementById('leftPegCountInput').value = String(leftBuilderPegs.length);
+      document.getElementById('rightPegCountInput').value = String(rightBuilderPegs.length);
+      document.getElementById('builderTotalPegsBadge').textContent = String(leftBuilderPegs.length + rightBuilderPegs.length);
+      const statusEl = document.getElementById('confirmedPegStatus');
+      if (statusEl) {
+        statusEl.textContent = `✓ Confirmado: ${leftBuilderPegs.length} Izq · ${rightBuilderPegs.length} Der (${leftBuilderPegs.length + rightBuilderPegs.length} clavijas)`;
+        statusEl.className = 'text-[11px] font-mono text-emerald-400';
+      }
+      updatePendingPegSummary(false);
+      renderBuilderPegs();
+      renderBuilderPreview();
+    }
+
+    function getCombinedBuilderStrings() {
+      const total = leftBuilderPegs.length + rightBuilderPegs.length;
+      const combined = [];
+      leftBuilderPegs.forEach((p, idx) => {
+        combined.push({
+          stringNum: total - idx,
+          side: 'left',
+          note: p.note,
+          octave: p.octave,
+        });
+      });
+      rightBuilderPegs.forEach((p, idx) => {
+        combined.push({
+          stringNum: total - (leftBuilderPegs.length + idx),
+          side: 'right',
+          note: p.note,
+          octave: p.octave,
+        });
+      });
+      return combined;
+    }
+
+    function renderBuilderPegs() {
+      const container = document.getElementById('builderPegsContainer');
+      if (!container) return;
+
+      const leftCount = leftBuilderPegs.length;
+      const rightCount = rightBuilderPegs.length;
+      const totalBadge = document.getElementById('builderTotalPegsBadge');
+      if (totalBadge) totalBadge.textContent = String(leftCount + rightCount);
+
+      const buildSideColumn = (side, pegsArray, title) => {
+        const cards = pegsArray
+          .map((peg, idx) => {
+            const safeOctave = OCTAVES.includes(peg.octave) ? peg.octave : 3;
+            const freq = getFrequency(peg.note, safeOctave).toFixed(1);
+            const noteOptions = NOTE_NAMES.map(
+              (n) => `<option value="${n}" ${n === peg.note ? 'selected' : ''}>${SOLFEGE_BY_NOTE[n]} (${n})</option>`
+            ).join('');
+            const octaveOptions = OCTAVES.map(
+              (o) => `<option value="${o}" ${o === safeOctave ? 'selected' : ''}>Octava ${o}</option>`
+            ).join('');
+
+            return `
+              <div class="flex flex-col gap-2 bg-carbon-950 border border-carbon-800 rounded-xl p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-3.5 h-6 shrink-0 rounded-[3px] tuner-knob border border-gray-500/60"></div>
+                    <span class="font-mono text-xs font-bold text-gray-200 truncate">${side === 'left' ? 'Izq' : 'Der'} #${idx + 1}</span>
+                    <span class="font-mono text-[11px] text-emerald-400 font-semibold shrink-0">${formatShortNote(peg.note, safeOctave)}</span>
+                  </div>
+                  <span class="font-mono text-[11px] text-gray-400 shrink-0">${freq} Hz</span>
+                </div>
+
+                <div class="grid grid-cols-[1fr_auto_auto] items-center gap-1.5">
+                  <select aria-label="Nota ${title} ${idx + 1}" onchange="updateSidePegPitch('${side}', ${idx}, 'note', this.value)" class="w-full min-w-0 bg-carbon-900 border border-carbon-700 rounded-lg px-2 py-1.5 font-mono text-xs text-white focus:outline-none focus:border-emerald-500">
+                    ${noteOptions}
+                  </select>
+                  <select aria-label="Octava ${title} ${idx + 1}" onchange="updateSidePegPitch('${side}', ${idx}, 'octave', this.value)" class="bg-carbon-900 border border-carbon-700 rounded-lg px-2 py-1.5 font-mono text-xs text-white focus:outline-none focus:border-emerald-500 shrink-0">
+                    ${octaveOptions}
+                  </select>
+                  <button type="button" onclick="auditionBuilderPeg('${peg.note}', ${safeOctave})" title="Escuchar nota por oído" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-xs font-medium flex items-center gap-1 transition-colors shrink-0 whitespace-nowrap cursor-pointer">
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    <span>Escuchar</span>
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        return `
+          <div class="bg-carbon-950/50 border border-carbon-800/90 rounded-2xl p-3 space-y-2.5 min-w-0">
+            <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-carbon-800">
+              <span class="text-xs font-bold text-gray-200">${title}</span>
+              <span class="font-mono text-[11px] text-emerald-400 shrink-0">${pegsArray.length} ${pegsArray.length === 1 ? 'clavija' : 'clavijas'}</span>
+            </div>
+            ${
+              pegsArray.length > 0
+                ? `<div class="space-y-2">${cards}</div>`
+                : `<p class="text-[11px] text-gray-500 text-center py-6">Sin clavijas en este lado (0)</p>`
+            }
+          </div>
+        `;
+      };
+
+      container.innerHTML =
+        buildSideColumn('left', leftBuilderPegs, 'Lado Izquierdo') +
+        buildSideColumn('right', rightBuilderPegs, 'Lado Derecho');
+    }
+
+    function auditionBuilderPeg(note, octave) {
+      ensureToneContext();
+      const freq = getFrequency(note, octave);
+      const now = toneCtx.currentTime;
+      const osc = toneCtx.createOscillator();
+      const gain = toneCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.25, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.25);
+
+      osc.connect(gain);
+      gain.connect(toneCtx.destination);
+      osc.start(now);
+      osc.stop(now + 1.3);
+      showToast(`Escuchando ${formatNoteLabel(note, octave)} · ${freq.toFixed(1)} Hz`, 'info');
+    }
+
+    function previewCustomBuilderSequence() {
+      const seq = getCombinedBuilderStrings();
+      if (seq.length === 0) return;
+      showToast(`Reproduciendo ${seq.length} notas de tu clavijero...`, 'info');
+      seq.forEach((item, idx) => {
+        setTimeout(() => {
+          auditionBuilderPeg(item.note, item.octave);
+        }, idx * 420);
+      });
+    }
+
+    let pendingDeleteId = null;
+
+    function requestDeleteCustomTuning(id) {
+      pendingDeleteId = id;
+      renderSavedCustomList();
+    }
+
+    function cancelDeleteCustomTuning() {
+      pendingDeleteId = null;
+      renderSavedCustomList();
+    }
+
+    function deleteCustomTuning(id) {
+      const target = customTunings.find((t) => t.id === id);
+      pendingDeleteId = null;
+      customTunings = customTunings.filter((t) => t.id !== id);
+      persistCustomTunings();
+      renderSavedCustomList();
+
+      if (document.getElementById('editingCustomId').value === id) {
+        resetBuilderForm();
+      }
+
+      if (activeInstrumentId === id) {
+        activeInstrumentId = 'guitar';
+        activePresetId = 'guitar-std';
+        selectedStringIndex = 0;
+        tunedStringsSet.clear();
+      }
+
+      renderInstrumentPills();
+      renderPresetDropdown();
+      renderHeadstock();
+      updateTargetReadout();
+
+      if (target) {
+        showToast(`Se eliminó "${target.name}".`, 'info');
+      }
+    }
+
+    function loadCustomIntoTuner(id) {
+      const item = customTunings.find((t) => t.id === id);
+      if (!item) return;
+      activeInstrumentId = item.id;
+      activePresetId = `${item.id}__default`;
+      selectedStringIndex = 0;
+      tunedStringsSet.clear();
+      renderInstrumentPills();
+      renderPresetDropdown();
+      renderHeadstock();
+      updateTargetReadout();
+      switchView('tuner');
+    }
+
+    function renderSavedCustomList() {
+      const container = document.getElementById('savedCustomList');
+      if (!container) return;
+
+      if (customTunings.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 px-4 border border-dashed border-carbon-800 rounded-xl">
+            <p class="text-xs text-gray-400">Aún no tienes afinaciones personalizadas guardadas.</p>
+            <p class="text-[11px] text-gray-500 mt-1">Crea una en el panel izquierdo o sube un archivo .json.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = customTunings
+        .map((ct) => {
+          const notesSummary = ct.strings
+            .map((s) => `${SOLFEGE_BY_NOTE[s.note] || s.note}${s.octave} (${s.note}${s.octave})`)
+            .join(' · ');
+          const isConfirmingDelete = pendingDeleteId === ct.id;
+
+          return `
+            <div class="bg-carbon-950 border border-carbon-800 hover:border-carbon-700 rounded-xl p-3.5 transition-colors space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <h4 class="text-sm font-semibold text-white truncate">${escapeHTML(ct.name)}</h4>
+                  <p class="font-mono text-[11px] text-emerald-400 mt-0.5 break-words">${escapeHTML(notesSummary)}</p>
+                </div>
+                <span class="px-2 py-0.5 rounded bg-carbon-850 border border-carbon-800 font-mono text-[10px] text-gray-400 shrink-0">
+                  ${ct.leftCount ?? 0}I · ${ct.rightCount ?? 0}D
+                </span>
+              </div>
+
+              ${
+                isConfirmingDelete
+                  ? `
+                <div class="flex items-center justify-between gap-2 pt-2 border-t border-carbon-800/80">
+                  <span class="text-[11px] text-rose-300 font-medium">¿Eliminar esta afinación?</span>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="deleteCustomTuning('${ct.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-xs font-semibold cursor-pointer">
+                      Eliminar
+                    </button>
+                    <button type="button" onclick="cancelDeleteCustomTuning()" class="px-2.5 py-1 rounded-lg bg-carbon-800 hover:bg-carbon-700 text-gray-300 text-xs font-medium cursor-pointer">
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              `
+                  : `
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                  <button type="button" onclick="loadCustomIntoTuner('${ct.id}')" class="flex-1 min-w-[110px] py-1.5 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-medium transition-colors cursor-pointer">
+                    Afinar ahora
+                  </button>
+                  <button type="button" onclick="editCustomTuning('${ct.id}')" class="py-1.5 px-2.5 rounded-lg bg-carbon-850 hover:bg-carbon-800 text-sky-300 border border-carbon-700 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                    </svg>
+                    <span>Editar</span>
+                  </button>
+                  <button type="button" onclick="requestDeleteCustomTuning('${ct.id}')" class="py-1.5 px-2.5 rounded-lg bg-carbon-850 hover:bg-rose-500/20 text-rose-300 border border-carbon-700 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer">
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                    </svg>
+                    <span>Eliminar</span>
+                  </button>
+                  <button type="button" onclick="exportSingleCustomTuning('${ct.id}')" title="Descargar JSON" class="p-1.5 rounded-lg bg-carbon-850 hover:bg-carbon-800 text-gray-300 border border-carbon-700 cursor-pointer">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                      <polyline points="7 10 12 15 17 10"/>
+                      <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                  </button>
+                </div>
+              `
+              }
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function triggerJsonDownload(dataObj, filename) {
+      const jsonStr = JSON.stringify(dataObj, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportSingleCustomTuning(id) {
+      const item = customTunings.find((t) => t.id === id);
+      if (!item) return;
+      const safeName = item.name.toLowerCase().replace(/[^a-z0-9]+/gi, '_');
+      triggerJsonDownload(
+        {
+          app: 'TunerLab',
+          version: 1,
+          tunings: [item],
+        },
+        `afinacion_${safeName}.json`
+      );
+      showToast(`Descargando "${item.name}.json"`, 'success');
+    }
+
+    function exportAllCustomTunings() {
+      if (customTunings.length === 0) {
+        showToast('No hay afinaciones guardadas para descargar.', 'info');
+        return;
+      }
+      triggerJsonDownload(
+        {
+          app: 'TunerLab',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          tunings: customTunings,
+        },
+        'mis_afinaciones_tunerlab.json'
+      );
+      showToast(`Se exportaron ${customTunings.length} afinaciones.`, 'success');
+    }
+
+    function importCustomTuningsFromFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          let incomingList = [];
+
+          if (Array.isArray(parsed)) {
+            incomingList = parsed;
+          } else if (parsed && Array.isArray(parsed.tunings)) {
+            incomingList = parsed.tunings;
+          } else if (parsed && parsed.name && Array.isArray(parsed.strings)) {
+            incomingList = [parsed];
+          } else {
+            throw new Error('Formato JSON no reconocido.');
+          }
+
+          let importedCount = 0;
+          incomingList.forEach((entry) => {
+            if (!entry || typeof entry.name !== 'string' || !Array.isArray(entry.strings) || entry.strings.length === 0) {
+              return;
+            }
+            const validStrings = entry.strings
+              .slice(0, 20)
+              .map((s, idx) => ({
+                stringNum: s.stringNum || entry.strings.length - idx,
+                side: s.side === 'left' || s.side === 'right' ? s.side : idx < Math.ceil(entry.strings.length / 2) ? 'left' : 'right',
+                note: NOTE_NAMES.includes(s.note) ? s.note : 'E',
+                octave: OCTAVES.includes(Number(s.octave)) ? Number(s.octave) : 4,
+              }));
+
+            customTunings.unshift({
+              id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              name: entry.name.trim(),
+              leftCount: validStrings.filter((s) => s.side === 'left').length,
+              rightCount: validStrings.filter((s) => s.side === 'right').length,
+              strings: validStrings,
+              importedAt: new Date().toISOString(),
+            });
+            importedCount++;
+          });
+
+          if (importedCount === 0) {
+            showToast('El archivo no contenía afinaciones válidas.', 'error');
+            return;
+          }
+
+          persistCustomTunings();
+          renderSavedCustomList();
+          renderInstrumentPills();
+          showToast(`Se cargaron ${importedCount} ${importedCount === 1 ? 'afinación' : 'afinaciones'} desde el archivo.`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Error al leer el archivo JSON. Verifica su estructura.', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /**
+     * ============================================================================
+     * 9. TOAST NOTIFICATIONS & UTILITIES
+     * ============================================================================
+     */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+
+      const styles = {
+        success: 'bg-carbon-900 border-emerald-500/50 text-emerald-300',
+        error: 'bg-carbon-900 border-rose-500/50 text-rose-300',
+        info: 'bg-carbon-900 border-sky-500/50 text-sky-300',
+      };
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 ${
+        styles[type] || styles.info
+      }`;
+      toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /**
+     * ============================================================================
+     * 10. INITIALIZATION
+     * ============================================================================
+     */
+    window.addEventListener('resize', resizeTunerCanvas);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadCustomTunings();
+      bindBuilderEventsOnce();
+      renderInstrumentPills();
+      renderPresetDropdown();
+      renderHeadstock();
+      updateTargetReadout();
+      resizeTunerCanvas();
+      initMicrophoneAutomatically();
+    });
+  </script>
+</body>
+</html>
